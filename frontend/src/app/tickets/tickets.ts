@@ -236,7 +236,7 @@ export class Tickets implements OnInit, OnDestroy {
   }
 
   abrirModalCategorias(): void {
-    this.dialog.open(CategoriasDialog, { width: '720px' })
+    this.dialog.open(CategoriasDialog, { width: '780px', maxWidth: '95vw' })
       .afterClosed().subscribe((huboCambios: boolean) => {
         if (huboCambios) {
           this.cargarCategorias();
