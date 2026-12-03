@@ -175,7 +175,12 @@
 
         <ng-container matColumnDef="tecnico">
           <th mat-header-cell *matHeaderCellDef>Técnico asignado</th>
-          <td mat-cell *matCellDef="let t" [class.tenue]="!t.tecnicoId">{{ getNombreTecnico(t.tecnicoId) }}</td>
+          <td mat-cell *matCellDef="let t" [class.tenue]="!t.tecnicoId">
+            {{ getNombreTecnico(t.tecnicoId) }}
+            @if (t.estado === 'EN_PROGRESO' && auth.puede('ADMINISTRADOR')) {
+              <button mat-button class="boton-chico reasignar" (click)="abrirModalAsignar(t)" title="Pasar el caso a otro técnico">Reasignar</button>
+            }
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="bitacora">

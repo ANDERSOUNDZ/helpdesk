@@ -26,16 +26,15 @@
 
   <mat-tab-nav-panel #panel>
     <main class="contenido">
-      @if (auth.puede('ADMINISTRADOR')) {
-        <section [hidden]="actual() !== 'metricas'"><app-dashboard></app-dashboard></section>
-      }
-      <section [hidden]="actual() !== 'tickets'"><app-tickets></app-tickets></section>
-      @if (auth.puede('TECNICO', 'ADMINISTRADOR')) {
-        <section [hidden]="actual() !== 'comunicacion'"><app-comunicacion></app-comunicacion></section>
-      }
-      @if (auth.puede('ADMINISTRADOR')) {
-        <section [hidden]="actual() !== 'usuarios'"><app-identidad></app-identidad></section>
-      }
+      <!-- Solo se crea la pantalla visible: al entrar trae datos frescos y no consulta en segundo plano -->
+      <section>
+        @switch (actual()) {
+          @case ('metricas') { <app-dashboard></app-dashboard> }
+          @case ('tickets') { <app-tickets></app-tickets> }
+          @case ('comunicacion') { <app-comunicacion></app-comunicacion> }
+          @case ('usuarios') { <app-identidad></app-identidad> }
+        }
+      </section>
     </main>
   </mat-tab-nav-panel>
 

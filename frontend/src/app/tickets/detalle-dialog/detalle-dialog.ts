@@ -19,6 +19,7 @@ export interface DetalleDialogData {
 }
 
 import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../../shared/etiquetas';
+import { destinatarioDe } from '../../shared/bitacora';
 
 @Component({
   selector: 'app-detalle-dialog',
@@ -47,9 +48,18 @@ export class DetalleDialog implements OnInit {
   private auth = inject(AuthService);
 
   comentarios: Comentario[] = [];
+  private nombres = new Map<number, string>();
   nuevaNota = '';
 
   ngOnInit(): void {
+    // Las notas antiguas no guardan el nombre del autor: se resuelve con la lista de usuarios.
+    this.helpdeskService.getUsuarios().subscribe({
+      next: (usuarios) => {
+        this.nombres = new Map(usuarios.map(u => [u.id!, u.nombre]));
+        this.cdr.markForCheck();
+      },
+      error: () => console.warn('Usuarios no disponibles')
+    });
     this.cargarComentarios();
   }
 
@@ -72,6 +82,7 @@ export class DetalleDialog implements OnInit {
       autorId: actual?.id ?? 1,
       autorNombre: actual?.nombre,
       ticketTitulo: this.data.ticket.titulo,
+      destinatarioId: destinatarioDe(this.data.ticket, actual?.id ?? 1),
       texto: this.nuevaNota.trim()
     };
     this.helpdeskService.crearComentario(comentario).subscribe({
@@ -83,6 +94,10 @@ export class DetalleDialog implements OnInit {
       },
       error: () => this.snackBar.open('Error al guardar nota', 'Cerrar', { duration: 3000 })
     });
+  }
+
+  nombreAutor(c: Comentario): string {
+    return c.autorNombre || this.nombres.get(c.autorId) || `Usuario #${c.autorId}`;
   }
 
   cerrar(): void {

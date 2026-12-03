@@ -37,7 +37,7 @@
       @for (c of comentarios; track c.id) {
         <tr>
           <td class="registro">
-            {{ c.autorNombre || '#' + c.id }}
+            {{ nombreAutor(c) }}
             @if (c.creadoEn) { <span class="sub">{{ c.creadoEn | date:'dd/MM · HH:mm' }}</span> }
           </td>
           <td>{{ c.texto }}</td>

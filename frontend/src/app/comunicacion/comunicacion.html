@@ -26,13 +26,14 @@
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Ticket</mat-label>
           <mat-select [(ngModel)]="nuevoComentarioTicketId">
-            @for (t of ticketsActivos; track t.id) { <mat-option [value]="t.id">#{{ t.id }} — {{ t.titulo }}</mat-option> }
+            @for (t of ticketsParaEscribir; track t.id) { <mat-option [value]="t.id">#{{ t.id }} — {{ t.titulo }}</mat-option> }
           </mat-select>
         </mat-form-field>
 
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Escribe la nota técnica</mat-label>
-          <textarea matInput rows="3" [(ngModel)]="nuevoComentarioTexto" placeholder="Describe el avance, la evidencia o la respuesta"></textarea>
+          <textarea matInput rows="3" maxlength="1000" [(ngModel)]="nuevoComentarioTexto" placeholder="Describe el avance, la evidencia o la respuesta"></textarea>
+          <mat-hint align="end">{{ nuevoComentarioTexto.length }}/1000</mat-hint>
         </mat-form-field>
 
         <div class="publicar">

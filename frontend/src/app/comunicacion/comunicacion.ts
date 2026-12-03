@@ -18,6 +18,9 @@ import {
   ContadorNotificaciones, TipoNotificacion
 } from '../models/helpdesk.model';
 import { etiquetaRol } from '../shared/etiquetas';
+import { destinatarioDe, puedeEscribirEn } from '../shared/bitacora';
+import { MatDialog } from '@angular/material/dialog';
+import { ConfirmarDialog } from '../shared/confirmar-dialog';
 
 type SeccionBitacora = 'EN_CURSO' | 'RESUELTOS';
 
@@ -43,6 +46,7 @@ export class Comunicacion implements OnInit, OnDestroy {
   private helpdeskService = inject(HelpdeskService);
   private snackBar = inject(MatSnackBar);
   private cdr = inject(ChangeDetectorRef);
+  private dialog = inject(MatDialog);
   private autoRefreshSub?: Subscription;
   private busquedaSub?: Subscription;
   private busqueda$ = new Subject<string>();
@@ -73,7 +77,8 @@ export class Comunicacion implements OnInit, OnDestroy {
   enviandoComentario = false;
 
   ngOnInit(): void {
-    this.usuarioActualId = this.leerUsuarioGuardado();
+    // Con sesion iniciada manda el usuario del token; lo guardado solo sirve con el login apagado.
+    this.usuarioActualId = this.auth.usuario()?.id ?? this.leerUsuarioGuardado();
     this.cargarUsuarios();
     this.cargarTickets();
     this.cargarNotificaciones();
@@ -121,6 +126,11 @@ export class Comunicacion implements OnInit, OnDestroy {
     return this.tickets.filter(t => t.estado === 'RESUELTO');
   }
 
+  /** Tickets en curso en los que este usuario puede escribir. */
+  get ticketsParaEscribir(): Ticket[] {
+    return this.ticketsActivos.filter(t => puedeEscribirEn(t, this.auth.usuario()));
+  }
+
   get ticketsSeccion(): Ticket[] {
     return this.seccion === 'RESUELTOS' ? this.ticketsResueltos : this.ticketsActivos;
   }
@@ -142,11 +152,11 @@ export class Comunicacion implements OnInit, OnDestroy {
       next: (res) => {
         this.usuarios = [...res];
         const existe = res.some(u => u.id === this.usuarioActualId);
-        if (!existe) {
+        if (!existe && !this.auth.usuario()) {
           const preferido = res.find(u => u.rol === 'TECNICO') ?? res[0];
           this.usuarioActualId = preferido?.id;
         }
-        if (this.usuarioActualId) {
+        if (this.usuarioActualId && !this.auth.usuario()) {
           const actual = res.find(u => u.id === this.usuarioActualId);
           localStorage.setItem('helpdesk.usuarioActualId', String(this.usuarioActualId));
           localStorage.setItem('helpdesk.usuarioActualNombre', actual?.nombre ?? '');
@@ -164,7 +174,7 @@ export class Comunicacion implements OnInit, OnDestroy {
       next: (res) => {
         this.tickets = [...res];
 
-        const activos = res.filter(t => t.estado !== 'RESUELTO');
+        const activos = this.ticketsParaEscribir;
         if (this.nuevoComentarioTicketId && !activos.some(t => t.id === this.nuevoComentarioTicketId)) {
           this.nuevoComentarioTicketId = undefined;
         }
@@ -281,15 +291,6 @@ export class Comunicacion implements OnInit, OnDestroy {
     this.cargarContador();
   }
 
-  determinarDestinatario(ticket: Ticket | undefined, autorId: number): number | null {
-    if (!ticket) return null;
-    if (ticket.solicitanteId === autorId) return ticket.tecnicoId ?? null;
-    if (ticket.tecnicoId === autorId) return ticket.solicitanteId;
-    return this.usuarioActual?.rol === 'SOLICITANTE'
-      ? (ticket.tecnicoId ?? null)
-      : ticket.solicitanteId;
-  }
-
   agregarComentario(): void {
     if (!this.nuevoComentarioTexto.trim()) {
       this.snackBar.open('El comentario no puede estar vacio', 'Cerrar', { duration: 3000 });
@@ -307,7 +308,7 @@ export class Comunicacion implements OnInit, OnDestroy {
       autorNombre: this.usuarioActual?.nombre,
       ticketTitulo: ticket?.titulo,
       texto: this.nuevoComentarioTexto.trim(),
-      destinatarioId: this.determinarDestinatario(ticket, this.usuarioActualId)
+      destinatarioId: destinatarioDe(ticket, this.usuarioActualId)
     };
 
     this.enviandoComentario = true;
@@ -333,6 +334,15 @@ export class Comunicacion implements OnInit, OnDestroy {
 
   eliminarComentario(id?: number): void {
     if (!id) return;
+    this.dialog.open(ConfirmarDialog, {
+      width: '420px',
+      data: { titulo: 'Eliminar comentario', mensaje: 'La nota se borra de la bitacora de forma permanente.' }
+    }).afterClosed().subscribe((confirmado: boolean) => {
+      if (confirmado) this.borrarComentario(id);
+    });
+  }
+
+  private borrarComentario(id: number): void {
     this.helpdeskService.eliminarComentario(id).subscribe({
       next: () => {
         this.snackBar.open('Comentario eliminado', 'OK', { duration: 2500 });
@@ -372,6 +382,10 @@ export class Comunicacion implements OnInit, OnDestroy {
     if (!n.ticketId) return;
 
     const ticket = this.tickets.find(t => t.id === n.ticketId);
+    if (!ticket && this.tickets.length) {
+      this.snackBar.open(`El ticket #${n.ticketId} ya no existe`, 'Cerrar', { duration: 3000 });
+      return;
+    }
     this.seccion = ticket?.estado === 'RESUELTO' ? 'RESUELTOS' : 'EN_CURSO';
     this.filtroTicketId = n.ticketId;
     this.pagina = 0;
@@ -405,7 +419,7 @@ export class Comunicacion implements OnInit, OnDestroy {
 
   getTituloPorTicket(ticketId?: number | null): string {
     if (!ticketId) return 'Sin ticket';
-    return this.tickets.find(t => t.id === ticketId)?.titulo ?? `Ticket #${ticketId}`;
+    return this.tickets.find(t => t.id === ticketId)?.titulo ?? (this.tickets.length ? 'eliminado' : `Ticket #${ticketId}`);
   }
 
   etiquetaTipo(tipo?: TipoNotificacion | null): string {

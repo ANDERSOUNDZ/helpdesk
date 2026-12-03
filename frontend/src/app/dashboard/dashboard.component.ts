@@ -16,6 +16,7 @@ import { AuthService } from '../auth/auth.service';
 import { Usuario } from '../models/helpdesk.model';
 import { CategoriaMetrica, MetricasService, TicketMetrica } from './metricas.service';
 import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../shared/etiquetas';
+import { textoBuscado } from '../shared/bitacora';
 
 interface Barra {
   etiqueta: string;
@@ -246,7 +247,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   /** Filtrados y ordenados del mas nuevo al mas antiguo. */
   readonly filtrados = computed(() => {
-    const buscado = this.texto().trim().toLowerCase();
+    const buscado = textoBuscado(this.texto());
     const estado = this.filtroEstado();
     const prioridad = this.filtroPrioridad();
     const tecnico = this.filtroTecnico();
@@ -408,7 +409,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       prioridad: this.filtroPrioridad() || undefined,
       tecnicoId: tecnico === '' ? undefined : tecnico,
       categoriaId: categoria === '' ? undefined : categoria,
-      q: this.texto().trim() || undefined,
+      q: textoBuscado(this.texto()) || undefined,
       vencidos: this.soloVencidos() || undefined
     }).subscribe({
       next: (blob) => {

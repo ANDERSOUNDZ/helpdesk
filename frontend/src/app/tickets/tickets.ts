@@ -19,6 +19,8 @@ import { DetalleDialog } from './detalle-dialog/detalle-dialog';
 import { EditarTicketDialog } from './editar-ticket-dialog/editar-ticket-dialog';
 import { CategoriasDialog } from './categorias-dialog/categorias-dialog';
 import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../shared/etiquetas';
+import { puedeEscribirEn, textoBuscado } from '../shared/bitacora';
+import { ConfirmarDialog } from '../shared/confirmar-dialog';
 
 /** La descripcion del ticket guarda "Solicitante: ... [Depto]. Detalle: ..." y la base admite 1000 caracteres. */
 const MAX_DETALLE = 800;
@@ -66,7 +68,7 @@ export class Tickets implements OnInit, OnDestroy {
   puedeAtender(t: Ticket): boolean {
     if (!this.auth.usuario()) return true;
     if (this.auth.puede("ADMINISTRADOR")) return true;
-    return this.auth.puede("TECNICO") && (!t.tecnicoId || t.tecnicoId === this.miId);
+    return this.auth.puede("TECNICO") && puedeEscribirEn(t, this.auth.usuario());
   }
 
   /** El tecnico puede ver, pero no escribir, en un ticket que tiene otro tecnico. */
@@ -126,7 +128,7 @@ export class Tickets implements OnInit, OnDestroy {
 
   /** Filtrados y ordenados del mas nuevo al mas antiguo (el numero crece con cada ticket). */
   readonly filtrados = computed(() => {
-    const buscado = this.texto().trim().toLowerCase();
+    const buscado = textoBuscado(this.texto());
     const estado = this.filtroEstado();
     const prioridad = this.filtroPrioridad();
     const categoria = this.filtroCategoria();
@@ -404,13 +406,9 @@ export class Tickets implements OnInit, OnDestroy {
     if (!ticket.id) return;
     this.helpdeskService.resolverTicket(ticket.id).subscribe({
       next: () => {
-        // Registra nota automática de resolución en servicio-comunicacion
-        const nota: Comentario = {
-          ticketId: ticket.id!,
-          autorId: ticket.tecnicoId || 1,
-          texto: 'Trabajo tecnico finalizado satisfactoriamente. Incidente resuelto, en espera de validacion del solicitante.'
-        };
-        this.helpdeskService.crearComentario(nota).subscribe();
+        // Registra nota automática de resolución en servicio-comunicacion y avisa al solicitante
+        this.registrarNota(ticket, ticket.tecnicoId || 1, ticket.solicitanteId,
+          'Trabajo tecnico finalizado satisfactoriamente. Incidente resuelto, en espera de validacion del solicitante.');
 
         this.snackBar.open(`Ticket #${ticket.id} resuelto por el tecnico con nota de finalizacion`, 'OK', { duration: 3500 });
         this.cargarTickets();
@@ -424,13 +422,9 @@ export class Tickets implements OnInit, OnDestroy {
     if (!ticket.id) return;
     this.helpdeskService.reabrirTicket(ticket.id).subscribe({
       next: () => {
-        // Registra nota del solicitante en servicio-comunicacion
-        const nota: Comentario = {
-          ticketId: ticket.id!,
-          autorId: ticket.solicitanteId,
-          texto: 'Ticket reabierto por el solicitante: el problema o falla persiste en el mismo caso.'
-        };
-        this.helpdeskService.crearComentario(nota).subscribe();
+        // Registra la nota de reapertura en servicio-comunicacion y avisa al tecnico
+        this.registrarNota(ticket, ticket.solicitanteId, ticket.tecnicoId ?? null,
+          'Ticket reabierto: el problema o falla persiste en el mismo caso.');
 
         this.snackBar.open(`Ticket #${ticket.id} reabierto. El tecnico fue notificado de que la falla persiste.`, 'OK', { duration: 3500 });
         this.cargarTickets();
@@ -439,8 +433,33 @@ export class Tickets implements OnInit, OnDestroy {
     });
   }
 
+  /** Nota en la bitacora firmada por quien tiene la sesion (o por el autor indicado si el login esta apagado). */
+  private registrarNota(ticket: Ticket, autorSinSesion: number, destinatarioId: number | null, texto: string): void {
+    const actual = this.auth.usuario();
+    const nota: Comentario = {
+      ticketId: ticket.id!,
+      autorId: actual?.id ?? autorSinSesion,
+      autorNombre: actual?.nombre ?? this.usuarios().find(u => u.id === autorSinSesion)?.nombre,
+      ticketTitulo: ticket.titulo,
+      destinatarioId,
+      texto
+    };
+    this.helpdeskService.crearComentario(nota).subscribe({
+      error: () => this.snackBar.open('El ticket cambio, pero no se pudo registrar la nota en la bitacora', 'Cerrar', { duration: 4000 })
+    });
+  }
+
   eliminarTicket(id?: number): void {
     if (!id) return;
+    this.dialog.open(ConfirmarDialog, {
+      width: '420px',
+      data: { titulo: `Eliminar ticket #${id}`, mensaje: 'El incidente se borra de forma permanente y no se puede recuperar.' }
+    }).afterClosed().subscribe((confirmado: boolean) => {
+      if (confirmado) this.borrarTicket(id);
+    });
+  }
+
+  private borrarTicket(id: number): void {
     this.helpdeskService.eliminarTicket(id).subscribe({
       next: () => {
         this.snackBar.open(`Ticket #${id} eliminado`, 'OK', { duration: 3000 });

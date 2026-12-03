@@ -7,7 +7,8 @@
   <div class="formulario">
     <mat-form-field appearance="outline" class="completo">
       <mat-label>Título de la falla</mat-label>
-      <input matInput [(ngModel)]="titulo" required placeholder="Resumen del incidente">
+      <input matInput [(ngModel)]="titulo" required maxlength="200" placeholder="Resumen del incidente">
+      <mat-hint align="end">{{ titulo.length }}/200</mat-hint>
     </mat-form-field>
 
     <mat-form-field appearance="outline">
@@ -28,7 +29,8 @@
 
     <mat-form-field appearance="outline" class="completo">
       <mat-label>Descripción y detalle</mat-label>
-      <textarea matInput [(ngModel)]="descripcion" rows="4" placeholder="Información detallada del caso"></textarea>
+      <textarea matInput [(ngModel)]="descripcion" rows="4" maxlength="1000" placeholder="Información detallada del caso"></textarea>
+      <mat-hint align="end">{{ descripcion.length }}/1000</mat-hint>
     </mat-form-field>
   </div>
 </mat-dialog-content>
