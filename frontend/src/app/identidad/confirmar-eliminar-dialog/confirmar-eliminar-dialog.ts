@@ -10,6 +10,8 @@ export interface ConfirmarEliminarData {
   ticketsAsociados: number | null;
 }
 
+import { etiquetaRol } from '../../shared/etiquetas';
+
 @Component({
   selector: 'app-confirmar-eliminar-dialog',
   standalone: true,
@@ -20,6 +22,7 @@ export interface ConfirmarEliminarData {
 export class ConfirmarEliminarDialog {
   readonly dialogRef = inject(MatDialogRef<ConfirmarEliminarDialog>);
   readonly data: ConfirmarEliminarData = inject(MAT_DIALOG_DATA);
+  readonly etiquetaRol = etiquetaRol;
 
   cancelar(): void {
     this.dialogRef.close(false);

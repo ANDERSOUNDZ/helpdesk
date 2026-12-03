@@ -1,19 +1,22 @@
-<h2 mat-dialog-title>Eliminar usuario #{{ data.usuario.id }}</h2>
+<div class="modal-cabecera">
+  <span class="sobre icono-peligro">Confirmación de baja</span>
+  <h2 mat-dialog-title class="titulo">Eliminar usuario #{{ data.usuario.id }}</h2>
+</div>
 
-<mat-dialog-content class="contenido-modal">
-  <p>
-    Vas a eliminar a <strong>{{ data.usuario.nombre }}</strong> ({{ data.usuario.rol }}).
-    Esta accion no se puede deshacer.
+<mat-dialog-content>
+  <p class="texto">
+    Vas a eliminar a <strong>{{ data.usuario.nombre }}</strong> ({{ etiquetaRol(data.usuario.rol) }}).
+    Esta acción no se puede deshacer.
   </p>
   @if (data.ticketsAsociados) {
-    <p class="aviso">
-      Tiene {{ data.ticketsAsociados }} ticket(s) asociado(s). Los tickets se conservan, pero apareceran
-      con el numero del usuario en lugar de su nombre.
+    <p class="caja-error">
+      Tiene {{ data.ticketsAsociados }} ticket(s) asociado(s). Los tickets se conservan, pero aparecerán
+      con el número del usuario en lugar de su nombre.
     </p>
   }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="cancelar()">Cancelar</button>
-  <button mat-flat-button color="warn" (click)="confirmar()">Eliminar</button>
+  <button mat-stroked-button (click)="cancelar()">Cancelar</button>
+  <button mat-flat-button class="boton-eliminar" (click)="confirmar()">Eliminar</button>
 </mat-dialog-actions>

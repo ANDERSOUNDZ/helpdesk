@@ -13,6 +13,8 @@ export interface AsignarDialogData {
   tecnicos: Usuario[];
 }
 
+import { etiquetaRol, partesDescripcion } from '../../shared/etiquetas';
+
 @Component({
   selector: 'app-asignar-dialog',
   standalone: true,
@@ -31,6 +33,8 @@ export interface AsignarDialogData {
 export class AsignarDialog {
   readonly dialogRef = inject(MatDialogRef<AsignarDialog>);
   readonly data: AsignarDialogData = inject(MAT_DIALOG_DATA);
+  readonly etiquetaRol = etiquetaRol;
+  readonly partes = partesDescripcion(this.data.ticket.descripcion);
 
   tecnicoIdSeleccionado: number | null = this.data.ticket.tecnicoId || null;
 

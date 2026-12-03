@@ -1,13 +1,13 @@
 import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { Subject, Subscription, interval } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
@@ -17,6 +17,7 @@ import {
   Ticket, Comentario, Notificacion, Usuario, EstadoTicket,
   ContadorNotificaciones, TipoNotificacion
 } from '../models/helpdesk.model';
+import { etiquetaRol } from '../shared/etiquetas';
 
 type SeccionBitacora = 'EN_CURSO' | 'RESUELTOS';
 
@@ -26,13 +27,13 @@ type SeccionBitacora = 'EN_CURSO' | 'RESUELTOS';
   imports: [
     CommonModule,
     FormsModule,
-    MatCardModule,
+    MatButtonToggleModule,
+    MatProgressBarModule,
     MatButtonModule,
     MatIconModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatDividerModule,
     MatSnackBarModule
   ],
   templateUrl: './comunicacion.html',
@@ -46,6 +47,8 @@ export class Comunicacion implements OnInit, OnDestroy {
   private busquedaSub?: Subscription;
   private busqueda$ = new Subject<string>();
   readonly auth = inject(AuthService);
+
+  readonly etiquetaRol = etiquetaRol;
 
   tickets: Ticket[] = [];
   usuarios: Usuario[] = [];

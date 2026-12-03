@@ -1,34 +1,38 @@
-<div class="login-contenedor">
-  <mat-card class="login-tarjeta">
-    <mat-card-header>
-      <mat-card-title>HelpDesk TI</mat-card-title>
-      <mat-card-subtitle>Inicia sesion para continuar</mat-card-subtitle>
-    </mat-card-header>
+<div class="pantalla">
+  <header>
+    <span class="marca">HelpDesk TI</span>
+    <span class="tenue">Mesa de ayuda de incidentes</span>
+  </header>
 
-    <mat-card-content>
+  <main>
+    <img src="login-audifonos.png" alt="" width="210" height="200">
+    <h1>Soporte técnico, sin vueltas.</h1>
+    <p class="entrada">Inicia sesión para registrar incidentes, dar seguimiento a tus casos y consultar la bitácora técnica.</p>
+
+    <form (ngSubmit)="ingresar()">
       @if (auth.sesionVencida()) {
-        <p class="aviso">Tu sesion vencio. Vuelve a iniciar sesion.</p>
+        <p class="caja-aviso">Tu sesión venció. Vuelve a iniciar sesión.</p>
       }
 
-      <form (ngSubmit)="ingresar()" class="login-formulario">
-        <mat-form-field appearance="outline">
-          <mat-label>Usuario</mat-label>
-          <input matInput name="usuario" [(ngModel)]="usuario" autocomplete="username" autofocus>
-        </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Usuario</mat-label>
+        <input matInput name="usuario" [(ngModel)]="usuario" autocomplete="username" autofocus>
+      </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Clave</mat-label>
-          <input matInput type="password" name="clave" [(ngModel)]="clave" autocomplete="current-password">
-        </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Clave</mat-label>
+        <input matInput type="password" name="clave" [(ngModel)]="clave" autocomplete="current-password">
+      </mat-form-field>
 
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
-        }
+      @if (error()) {
+        <p class="caja-error" role="alert">{{ error() }}</p>
+      }
 
-        <button mat-flat-button color="primary" type="submit" [disabled]="enviando()">
-          {{ enviando() ? 'Entrando...' : 'Entrar' }}
-        </button>
-      </form>
-    </mat-card-content>
-  </mat-card>
+      <button mat-flat-button type="submit" [disabled]="enviando()">
+        {{ enviando() ? 'Entrando...' : 'Entrar' }}
+      </button>
+    </form>
+  </main>
+
+  <app-creditos></app-creditos>
 </div>

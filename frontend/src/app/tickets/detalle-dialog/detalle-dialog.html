@@ -1,66 +1,54 @@
-<h2 mat-dialog-title>
-  Bitacora del Ticket #{{ data.ticket.id }}
-</h2>
+<div class="modal-cabecera">
+  <span class="sobre">Bitácora del ticket #{{ data.ticket.id }}</span>
+  <h2 mat-dialog-title class="titulo">{{ data.ticket.titulo }}</h2>
+</div>
 
-<mat-dialog-content class="contenido-dialogo">
-  <div class="cabecera-info">
-    <div class="titulo-caso">{{ data.ticket.titulo }}</div>
-    <div class="desc-caso">{{ data.ticket.descripcion || 'Sin descripcion adicional.' }}</div>
-    
-    <div class="chips-info">
-      <span class="etiqueta">Estado: <strong>{{ data.ticket.estado }}</strong></span>
-      <span class="separador">|</span>
-      <span class="etiqueta">Prioridad: <strong>{{ data.ticket.prioridad }}</strong></span>
-      <span class="separador">|</span>
-      <span class="etiqueta">Tecnico: <strong>{{ data.nombreTecnico }}</strong></span>
-    </div>
+<mat-dialog-content>
+  <p class="tenue descripcion">
+    {{ partes.detalle || 'Sin descripción adicional.' }}
+    @if (partes.solicitante) { <span class="sub">Solicitante: {{ partes.solicitante }}@if (partes.departamento) { · {{ partes.departamento }}}</span> }
+  </p>
+
+  <div class="datos">
+    <span class="tenue">Estado <span [class]="'pill pill-' + data.ticket.estado?.toLowerCase()">{{ etiquetaEstado(data.ticket.estado) }}</span></span>
+    <span class="tenue">Prioridad <span [class]="'pill pill-' + data.ticket.prioridad.toLowerCase()">{{ etiquetaPrioridad(data.ticket.prioridad) }}</span></span>
+    <span class="tenue">Técnico <strong>{{ data.nombreTecnico }}</strong></span>
   </div>
 
-  <mat-divider></mat-divider>
-
-  <!-- FORMULARIO PARA AGREGAR NOTA (no aparece si el ticket lo tiene otro tecnico) -->
   @if (data.soloLectura) {
-    <div class="aviso-solo-lectura">Este ticket lo atiende otro tecnico ({{ data.nombreTecnico }}): solo puedes ver sus notas.</div>
+    <div class="caja-aviso">Este ticket lo atiende otro técnico ({{ data.nombreTecnico }}): solo puedes ver sus notas.</div>
   } @else {
-  <div class="formulario-nota">
-    <mat-form-field appearance="outline" class="campo-nota">
-      <mat-label>Nueva intervencion o nota tecnica</mat-label>
-      <textarea matInput [(ngModel)]="nuevaNota" rows="2" maxlength="1000" placeholder="Detalle tecnico del avance o resolucion..."></textarea>
+    <mat-form-field appearance="outline" class="ancho">
+      <mat-label>Nueva intervención o nota técnica</mat-label>
+      <textarea matInput [(ngModel)]="nuevaNota" rows="3" maxlength="1000" placeholder="Detalle técnico del avance o resolución..."></textarea>
       <mat-hint align="end">{{ nuevaNota.length }}/1000</mat-hint>
     </mat-form-field>
-
-    <div class="acciones-nota">
-      <button mat-flat-button color="primary" [disabled]="!nuevaNota.trim()" (click)="agregarNota()">Publicar Nota</button>
+    <div class="publicar">
+      <button mat-flat-button [disabled]="!nuevaNota.trim()" (click)="agregarNota()">Publicar nota</button>
     </div>
-  </div>
   }
 
-  <!-- TABLA ESTANDAR MATERIAL PARA LA BITÁCORA -->
-  <div class="bitacora-seccion">
-    <div class="subtitulo-bitacora">Historial de Intervenciones (servicio-comunicacion)</div>
-
-    <table class="tabla-bitacora-limpia">
-      <thead>
+  <h3>Historial de intervenciones</h3>
+  <table class="historial">
+    <thead>
+      <tr><th class="registro">Registro</th><th>Detalle de la nota</th></tr>
+    </thead>
+    <tbody>
+      @for (c of comentarios; track c.id) {
         <tr>
-          <th style="width: 80px;">Registro</th>
-          <th>Detalle de la Nota</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr *ngFor="let c of comentarios">
-          <td class="col-num">#{{ c.id }}</td>
-          <td class="col-texto">{{ c.texto }}</td>
-        </tr>
-        <tr *ngIf="comentarios.length === 0">
-          <td colspan="2" class="sin-registros">
-            No se han registrado notas tecnicas para este incidente.
+          <td class="registro">
+            {{ c.autorNombre || '#' + c.id }}
+            @if (c.creadoEn) { <span class="sub">{{ c.creadoEn | date:'dd/MM · HH:mm' }}</span> }
           </td>
+          <td>{{ c.texto }}</td>
         </tr>
-      </tbody>
-    </table>
-  </div>
+      } @empty {
+        <tr><td colspan="2" class="vacio">No se han registrado notas técnicas para este incidente.</td></tr>
+      }
+    </tbody>
+  </table>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="cerrar()">Cerrar</button>
+  <button mat-stroked-button (click)="cerrar()">Cerrar</button>
 </mat-dialog-actions>

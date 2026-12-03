@@ -1,68 +1,63 @@
-<h2 mat-dialog-title>Categorias de incidentes</h2>
+<div class="modal-cabecera">
+  <span class="sobre">Catálogo del sistema</span>
+  <h2 mat-dialog-title class="titulo">Categorías de incidentes</h2>
+</div>
 
 <mat-dialog-content class="contenido-modal">
-  <p class="ayuda">Se asignan a cada ticket para poder medir las fallas por tipo. Solo se puede eliminar una categoria que no tenga tickets.</p>
+  <p class="tenue ayuda">Se asignan a cada ticket para medir las fallas por tipo. Solo se puede eliminar una categoría que no tenga tickets.</p>
 
-  <form [formGroup]="form" #formDirective="ngForm" (ngSubmit)="guardar(formDirective)" novalidate class="formulario-categoria">
-    <mat-form-field appearance="outline" class="campo-nombre">
-      <mat-label>{{ editando() ? 'Editar nombre' : 'Nueva categoria' }}</mat-label>
+  <form [formGroup]="form" #formDirective="ngForm" (ngSubmit)="guardar(formDirective)" novalidate class="formulario">
+    <mat-form-field appearance="outline" class="nombre">
+      <mat-label>{{ editando() ? 'Editar nombre' : 'Nueva categoría' }}</mat-label>
       <input matInput formControlName="nombre" maxlength="100" placeholder="Ej. Redes" autocomplete="off" required>
       @if (f.nombre.hasError('required') || f.nombre.hasError('vacio')) {
         <mat-error>El nombre es obligatorio</mat-error>
       }
     </mat-form-field>
 
-    <mat-form-field appearance="outline" class="campo-descripcion">
-      <mat-label>Descripcion (opcional)</mat-label>
+    <mat-form-field appearance="outline" class="detalle">
+      <mat-label>Descripción (opcional)</mat-label>
       <input matInput formControlName="descripcion" maxlength="250" autocomplete="off">
       <mat-hint align="end">{{ f.descripcion.value.length }}/250</mat-hint>
     </mat-form-field>
 
     <div class="acciones-form">
       @if (editando()) {
-        <button mat-button type="button" (click)="cancelarEdicion(formDirective)">Cancelar</button>
+        <button mat-stroked-button type="button" (click)="cancelarEdicion(formDirective)">Cancelar</button>
       }
-      <button mat-flat-button color="primary" type="submit" [disabled]="guardando()">
-        {{ editando() ? 'Guardar cambios' : 'Agregar' }}
-      </button>
+      <button mat-flat-button type="submit" [disabled]="guardando()">{{ editando() ? 'Guardar cambios' : 'Agregar' }}</button>
     </div>
   </form>
 
-  @if (error()) {
-    <p class="error-formulario">{{ error() }}</p>
-  }
+  @if (error()) { <p class="caja-error" role="alert">{{ error() }}</p> }
 
-  <table class="tabla-categorias">
+  <table class="lista">
     <thead>
-      <tr>
-        <th>Categoria</th>
-        <th>Descripcion</th>
-        <th style="width: 250px;">Acciones</th>
-      </tr>
+      <tr><th>Categoría</th><th>Descripción</th><th class="col-acciones">Acciones</th></tr>
     </thead>
     <tbody>
       @for (c of categorias(); track c.id) {
         <tr>
-          <td><strong>{{ c.nombre }}</strong></td>
-          <td class="desc">{{ c.descripcion || '—' }}</td>
-          <td>
+          <td class="asunto">{{ c.nombre }}</td>
+          <td class="tenue">{{ c.descripcion || '—' }}</td>
+          <td class="col-acciones">
             @if (confirmandoId() === c.id) {
-              <span class="confirmar">¿Eliminar?</span>
-              <button mat-stroked-button color="warn" (click)="eliminar(c)">Si</button>
-              <button mat-button (click)="confirmandoId.set(null)">No</button>
+              <span class="icono-peligro">¿Eliminar?</span>
+              <button mat-flat-button class="boton-chico boton-eliminar" (click)="eliminar(c)">Sí</button>
+              <button mat-stroked-button class="boton-chico" (click)="confirmandoId.set(null)">No</button>
             } @else {
-              <button mat-stroked-button color="primary" (click)="editar(c)">Editar</button>
-              <button mat-stroked-button color="warn" (click)="pedirConfirmacion(c)">Eliminar</button>
+              <button mat-button class="boton-chico" (click)="editar(c)">Editar</button>
+              <button mat-button class="boton-chico boton-peligro" (click)="pedirConfirmacion(c)">Eliminar</button>
             }
           </td>
         </tr>
       } @empty {
-        <tr><td colspan="3" class="sin-datos">Todavia no hay categorias.</td></tr>
+        <tr><td colspan="3" class="vacio">Todavía no hay categorías.</td></tr>
       }
     </tbody>
   </table>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="cerrar()">Cerrar</button>
+  <button mat-stroked-button (click)="cerrar()">Cerrar</button>
 </mat-dialog-actions>

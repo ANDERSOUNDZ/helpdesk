@@ -1,27 +1,161 @@
 @use '@angular/material' as mat;
 @import 'material-icons/iconfont/material-icons.css';
+@import '@fontsource/montserrat/latin-400.css';
+@import '@fontsource/montserrat/latin-500.css';
+@import '@fontsource/montserrat/latin-600.css';
 
 @include mat.core();
 
-$theme: mat.define-theme((
-  color: (
-    theme-type: light,
-    primary: mat.$azure-palette,
-    tertiary: mat.$blue-palette,
-  )
-));
+/* ---------- Tema: blanco puro, tinta negra y un solo azul para la accion principal ---------- */
+html {
+  @include mat.theme((
+    color: (theme-type: light, primary: mat.$blue-palette),
+    typography: Montserrat,
+    density: -1,
+  ));
+  @include mat.theme-overrides((
+    primary: #0143e0,
+    on-primary: #ffffff,
+    surface: #ffffff,
+    surface-container-lowest: #ffffff,
+    surface-container-low: #ffffff,
+    surface-container: #ffffff,
+    surface-container-high: #ffffff,
+    surface-container-highest: #f2f3f5,
+    on-surface: #111112,
+    on-surface-variant: #65676b,
+    outline: #dadde1,
+    outline-variant: #e4e6eb,
+    error: #b91c1c,
+  ));
+  @include mat.form-field-overrides((outlined-container-shape: 12px));
+  @include mat.dialog-overrides((container-shape: 20px));
+  @include mat.button-toggle-overrides((selected-state-background-color: #e8eefc, selected-state-text-color: #0143e0, height: 34px));
+  @include mat.button-overrides((outlined-label-text-color: #111112, outlined-outline-color: #dadde1));
 
-:root {
-  @include mat.all-component-themes($theme);
+  --tinta: #111112;
+  --gris: #65676b;
+  --linea: #e4e6eb;
+  --borde: #dadde1;
+  --azul: #0143e0;
+  --rojo: #b91c1c;
+  --rojo-suave: #fee2e2;
+  --ambar: #92400e;
+  --ambar-suave: #fef3c7;
+  --verde: #166534;
+  --verde-suave: #dcfce7;
 }
 
 html, body {
   height: 100%;
   margin: 0;
-  font-family: Roboto, "Helvetica Neue", sans-serif;
-  background-color: #f8f9fa;
+  font-family: Montserrat, "Helvetica Neue", Arial, sans-serif;
+  background: #fff;
+  color: var(--tinta);
 }
 
-* {
-  box-sizing: border-box;
+* { box-sizing: border-box; }
+
+/* ---------- Pagina interna ---------- */
+.vista { max-width: 1240px; margin: 0 auto; padding: 0 32px 56px; }
+
+.cabecera-vista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 32px 0 22px;
+  border-bottom: 1px solid var(--linea);
+
+  h1 { margin: 0; font-size: 2rem; font-weight: 500; letter-spacing: -0.025em; }
+  p { margin: 6px 0 0; color: var(--gris); font-size: 0.875rem; }
+}
+
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.bloque { padding-top: 32px; }
+
+.titulo-bloque {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+
+  h2 { margin: 0; font-size: 1.25rem; font-weight: 500; letter-spacing: -0.015em; }
+}
+
+.tarjeta { border: 1px solid var(--linea); border-radius: 16px; padding: 24px; }
+
+.tenue { color: var(--gris); font-size: 0.8125rem; }
+
+/* ---------- Filtros ---------- */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+
+  .filtro-texto { flex: 1 1 260px; }
+  .filtro-select { flex: 0 1 180px; }
+}
+
+/* ---------- Tablas ---------- */
+.tabla-scroll { overflow-x: auto; }
+
+table.tabla {
+  width: 100%;
+
+  th.mat-mdc-header-cell { color: var(--gris); font-size: 0.75rem; font-weight: 500; border-bottom-color: var(--linea); }
+  td.mat-mdc-cell { padding-top: 14px; padding-bottom: 14px; font-size: 0.8125rem; border-bottom-color: var(--linea); }
+  th.mat-mdc-header-cell, td.mat-mdc-cell { padding-left: 8px; padding-right: 8px; }
+  .col-id { width: 64px; color: var(--gris); }
+  .sin-datos { padding: 32px 8px; text-align: center; color: var(--gris); }
+}
+
+.asunto { font-weight: 500; font-size: 0.875rem; }
+.sub { display: block; margin-top: 3px; color: var(--gris); font-size: 0.75rem; line-height: 1.45; }
+.sub-recortado { max-width: 420px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---------- Pildoras de estado ---------- */
+.pill {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pill-alta, .pill-vencido { background: var(--rojo-suave); border-color: transparent; color: var(--rojo); }
+.pill-en_progreso { background: var(--ambar-suave); border-color: transparent; color: var(--ambar); }
+.pill-resuelto, .pill-plazo { background: var(--verde-suave); border-color: transparent; color: var(--verde); }
+
+/* ---------- Botones ---------- */
+.boton-chico {
+  @include mat.button-overrides((
+    outlined-container-height: 32px,
+    filled-container-height: 32px,
+    text-container-height: 32px,
+  ));
+}
+.boton-peligro { @include mat.button-overrides((outlined-label-text-color: #b91c1c, outlined-outline-color: #f1b4b4, text-label-text-color: #b91c1c)); }
+.boton-eliminar { @include mat.button-overrides((filled-container-color: #b91c1c, filled-label-text-color: #ffffff)); }
+.icono-peligro { color: var(--rojo); }
+
+/* ---------- Ventanas emergentes ---------- */
+.modal-cabecera { padding: 24px 24px 0; }
+.modal-cabecera .sobre { display: block; color: var(--gris); font-size: 0.75rem; }
+.modal-cabecera h2 { margin: 4px 0 0; font-size: 1.35rem; font-weight: 500; letter-spacing: -0.015em; }
+.mat-mdc-dialog-actions { padding: 12px 24px 20px !important; gap: 8px; }
+
+.caja-aviso { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 12px; font-size: 0.8125rem; }
+.caja-error { margin: 0 0 12px; padding: 12px 14px; border-radius: 12px; background: var(--rojo-suave); color: #991b1b; font-size: 0.8125rem; }
+
+@media (max-width: 700px) {
+  .vista { padding: 0 16px 40px; }
+  .filtros .filtro-select { flex: 1 1 140px; }
 }

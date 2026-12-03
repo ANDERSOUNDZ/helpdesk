@@ -1,200 +1,142 @@
-<div class="vista-contenido">
-  <div class="encabezado-seccion">
+<div class="vista">
+  <div class="cabecera-vista">
     <div>
-      <h2>Canal de Comunicacion y Avisos</h2>
-      <p class="subtitulo">Bitacora de soporte y avisos en tiempo real · <code>servicio-comunicacion :8084</code></p>
+      <h1>Comunicación</h1>
+      <p>Bitácora técnica compartida y avisos recientes de actividad.</p>
     </div>
-    <div class="acciones-encabezado">
-      <mat-form-field appearance="outline" class="selector-usuario" *ngIf="!auth.logueado()">
-        <mat-label>Actuar como</mat-label>
-        <mat-select [ngModel]="usuarioActualId" (ngModelChange)="cambiarUsuario($event)">
-          <mat-option *ngFor="let u of usuarios" [value]="u.id">
-            {{ u.nombre }} · {{ u.rol }}
-          </mat-option>
-        </mat-select>
-      </mat-form-field>
-      <button mat-stroked-button (click)="cargarDatos()">
-        <mat-icon>refresh</mat-icon> Actualizar
-      </button>
+    <div class="acciones">
+      @if (!auth.logueado()) {
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Actuar como</mat-label>
+          <mat-select [ngModel]="usuarioActualId" (ngModelChange)="cambiarUsuario($event)">
+            @for (u of usuarios; track u.id) { <mat-option [value]="u.id">{{ u.nombre }} · {{ etiquetaRol(u.rol) }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
+      }
+      <button mat-stroked-button (click)="cargarDatos()"><mat-icon>refresh</mat-icon> Actualizar</button>
     </div>
   </div>
 
-  <div class="comunicacion-columnas">
-    <!-- BITACORA -->
-    <mat-card class="columna-card" id="bitacora">
-      <mat-card-header>
-        <mat-card-title>Bitacora de Soporte</mat-card-title>
-        <mat-card-subtitle>Comentarios con fecha, autor y ticket asociado</mat-card-subtitle>
-      </mat-card-header>
-      <mat-card-content>
-        <div class="formulario-comentario">
-          <mat-form-field appearance="outline" class="campo-full">
-            <mat-label>Ticket</mat-label>
-            <mat-select [(ngModel)]="nuevoComentarioTicketId">
-              <mat-option *ngFor="let t of ticketsActivos" [value]="t.id">
-                #{{ t.id }} · {{ t.titulo }}
-              </mat-option>
-            </mat-select>
-          </mat-form-field>
+  <div class="columnas bloque">
+    <!-- Bitacora -->
+    <section id="bitacora" class="bitacora">
+      <div class="titulo-bloque"><h2>Bitácora de soporte</h2></div>
 
-          <mat-form-field appearance="outline" class="campo-full">
-            <mat-label>Escribe la nota tecnica</mat-label>
-            <textarea matInput [(ngModel)]="nuevoComentarioTexto"
-                      placeholder="Describe el avance, la evidencia o la respuesta"></textarea>
-          </mat-form-field>
+      <div class="redactar">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Ticket</mat-label>
+          <mat-select [(ngModel)]="nuevoComentarioTicketId">
+            @for (t of ticketsActivos; track t.id) { <mat-option [value]="t.id">#{{ t.id }} — {{ t.titulo }}</mat-option> }
+          </mat-select>
+        </mat-form-field>
 
-          <button mat-flat-button color="primary" (click)="agregarComentario()"
-                  [disabled]="enviandoComentario">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Escribe la nota técnica</mat-label>
+          <textarea matInput rows="3" [(ngModel)]="nuevoComentarioTexto" placeholder="Describe el avance, la evidencia o la respuesta"></textarea>
+        </mat-form-field>
+
+        <div class="publicar">
+          <button mat-flat-button (click)="agregarComentario()" [disabled]="enviandoComentario">
             {{ enviandoComentario ? 'Publicando...' : 'Publicar comentario' }}
           </button>
         </div>
+      </div>
 
-        <mat-divider class="separador"></mat-divider>
-
-        <div class="barra-bitacora">
-          <div class="secciones" role="tablist" aria-label="Secciones de bitacora">
-            <button mat-stroked-button type="button"
-                    [class.seccion-activa]="seccion === 'EN_CURSO'"
-                    (click)="cambiarSeccion('EN_CURSO')">
-              <mat-icon>pending_actions</mat-icon>
-              En curso
-              <span class="contador">{{ ticketsActivos.length }}</span>
-            </button>
-            <button mat-stroked-button type="button"
-                    [class.seccion-activa]="seccion === 'RESUELTOS'"
-                    (click)="cambiarSeccion('RESUELTOS')">
-              <mat-icon>check_circle</mat-icon>
-              Resueltos
-              <span class="contador">{{ ticketsResueltos.length }}</span>
-            </button>
-          </div>
-
-          <div class="filtros-bitacora">
-            <mat-form-field appearance="outline" class="filtro-busqueda">
-              <mat-label>Buscar</mat-label>
-              <input matInput [ngModel]="busqueda"
-                     (ngModelChange)="onBusquedaChange($event)"
-                     placeholder="Texto, autor o asunto">
-              <mat-icon matSuffix>search</mat-icon>
-            </mat-form-field>
-
-            <mat-form-field appearance="outline" class="filtro-tamano">
-              <mat-label>Por pagina</mat-label>
-              <mat-select [(ngModel)]="tamanoPagina" (ngModelChange)="onTamanoPaginaChange()">
-                <mat-option [value]="5">5</mat-option>
-                <mat-option [value]="10">10</mat-option>
-                <mat-option [value]="20">20</mat-option>
-              </mat-select>
-            </mat-form-field>
-          </div>
-        </div>
-
-        <div class="filtro-activo" *ngIf="filtroTicketId">
-          <mat-icon>filter_alt</mat-icon>
-          <span>Mostrando solo el ticket #{{ filtroTicketId }} · {{ ticketSeleccionado?.titulo }}</span>
-          <button mat-icon-button type="button" (click)="limpiarFiltroTicket()"
-                  aria-label="Quitar filtro de ticket">
-            <mat-icon>close</mat-icon>
+      <div class="secciones">
+        <div class="pestanas" role="tablist" aria-label="Secciones de bitácora">
+          <button type="button" role="tab" [class.activa]="seccion === 'EN_CURSO'" [attr.aria-selected]="seccion === 'EN_CURSO'" (click)="cambiarSeccion('EN_CURSO')">
+            En curso ({{ ticketsActivos.length }})
+          </button>
+          <button type="button" role="tab" [class.activa]="seccion === 'RESUELTOS'" [attr.aria-selected]="seccion === 'RESUELTOS'" (click)="cambiarSeccion('RESUELTOS')">
+            Resueltos ({{ ticketsResueltos.length }})
           </button>
         </div>
+        <div class="por-pagina">
+          <span class="tenue">Por página</span>
+          <mat-button-toggle-group [(ngModel)]="tamanoPagina" (ngModelChange)="onTamanoPaginaChange()" hideSingleSelectionIndicator aria-label="Comentarios por página">
+            <mat-button-toggle [value]="5">5</mat-button-toggle>
+            <mat-button-toggle [value]="10">10</mat-button-toggle>
+            <mat-button-toggle [value]="20">20</mat-button-toggle>
+          </mat-button-toggle-group>
+        </div>
+      </div>
 
-        <div class="lista-comentarios">
-          <div *ngFor="let c of comentarios; trackBy: trackByComentario" class="item-comentario">
-            <div class="meta-comentario">
-              <div class="meta-izquierda">
-                <strong>Ticket #{{ c.ticketId }} · {{ getTituloTicket(c) }}</strong>
-                <span class="autor">Por {{ getNombreAutor(c) }}</span>
-                <span class="estado-resuelto" *ngIf="getEstadoTicket(c) === 'RESUELTO'">Resuelto</span>
+      <div class="filtros">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtro-texto">
+          <mat-label>Buscar por texto, autor o asunto</mat-label>
+          <mat-icon matPrefix>search</mat-icon>
+          <input matInput [ngModel]="busqueda" (ngModelChange)="onBusquedaChange($event)">
+        </mat-form-field>
+        @if (filtroTicketId) {
+          <button mat-stroked-button type="button" (click)="limpiarFiltroTicket()" aria-label="Quitar filtro de ticket">
+            Mostrando solo el ticket #{{ filtroTicketId }} <mat-icon iconPositionEnd>close</mat-icon>
+          </button>
+        }
+      </div>
+
+      <div class="lista">
+        @for (c of comentarios; track c.id) {
+          <article>
+            <div class="linea">
+              <div>
+                <span class="tenue numero">#{{ c.ticketId }}</span>
+                <span class="asunto">{{ getTituloTicket(c) }}</span>
+                @if (getEstadoTicket(c) === 'RESUELTO') { <span class="pill pill-resuelto">Resuelto</span> }
               </div>
-              <div class="meta-derecha">
-                <span class="fecha" *ngIf="c.creadoEn">{{ c.creadoEn | date:'short' }}</span>
-                <button *ngIf="auth.puede('ADMINISTRADOR')" mat-icon-button color="warn"
-                        (click)="eliminarComentario(c.id)"
-                        aria-label="Eliminar comentario">
-                  <mat-icon>delete_outline</mat-icon>
+              @if (auth.puede('ADMINISTRADOR')) {
+                <button mat-button class="boton-chico boton-peligro" (click)="eliminarComentario(c.id)" aria-label="Eliminar comentario">
+                  <mat-icon>delete_outline</mat-icon> Eliminar
                 </button>
-              </div>
+              }
             </div>
-            <p class="texto-c">{{ c.texto }}</p>
-          </div>
+            <p>{{ c.texto }}</p>
+            <span class="tenue">{{ getNombreAutor(c) }}@if (c.creadoEn) { · {{ c.creadoEn | date:'dd/MM/yyyy HH:mm' }}}</span>
+          </article>
+        }
 
-          <div *ngIf="comentarios.length === 0 && !cargandoComentarios" class="sin-datos">
-            <ng-container *ngIf="filtroTicketId; else sinFiltro">
-              Este ticket aun no tiene comentarios.
-            </ng-container>
-            <ng-template #sinFiltro>
-              {{ seccion === 'RESUELTOS'
-                  ? 'No hay comentarios en la bitacora de tickets resueltos.'
-                  : 'No hay comentarios en la bitacora de tickets en curso.' }}
-            </ng-template>
-          </div>
-          <div *ngIf="cargandoComentarios" class="sin-datos">Cargando bitacora...</div>
+        @if (comentarios.length === 0 && !cargandoComentarios) {
+          <p class="vacio">
+            @if (filtroTicketId) { Este ticket aún no tiene comentarios. }
+            @else { {{ seccion === 'RESUELTOS' ? 'No hay comentarios en la bitácora de tickets resueltos.' : 'No hay comentarios en la bitácora de tickets en curso.' }} }
+          </p>
+        }
+        @if (cargandoComentarios && comentarios.length === 0) {
+          <mat-progress-bar mode="indeterminate" aria-label="Cargando bitácora"></mat-progress-bar>
+        }
+      </div>
+
+      <div class="paginacion">
+        <span class="tenue">{{ totalComentarios }} resultados, página {{ pagina + 1 }} de {{ totalPaginas || 1 }}</span>
+        <div class="acciones">
+          <button mat-stroked-button class="boton-chico" (click)="cambiarPagina(-1)" [disabled]="pagina <= 0">Anterior</button>
+          <button mat-stroked-button class="boton-chico" (click)="cambiarPagina(1)" [disabled]="pagina + 1 >= totalPaginas">Siguiente</button>
         </div>
+      </div>
+    </section>
 
-        <div class="paginacion">
-          <span>{{ totalComentarios }} resultados</span>
-          <div class="paginacion-botones">
-            <button mat-icon-button (click)="cambiarPagina(-1)" [disabled]="pagina <= 0">
-              <mat-icon>chevron_left</mat-icon>
-            </button>
-            <span>Pagina {{ pagina + 1 }} de {{ totalPaginas || 1 }}</span>
-            <button mat-icon-button (click)="cambiarPagina(1)"
-                    [disabled]="pagina + 1 >= totalPaginas">
-              <mat-icon>chevron_right</mat-icon>
-            </button>
-          </div>
-        </div>
-      </mat-card-content>
-    </mat-card>
+    <!-- Avisos -->
+    <aside>
+      <div class="titulo-bloque">
+        <h2>Avisos</h2>
+        <button mat-stroked-button class="boton-chico" (click)="marcarTodasLeidas()" [disabled]="contador.noLeidas === 0">Marcar leídas</button>
+      </div>
+      <p class="tenue">{{ contador.noLeidas }} sin leer de {{ contador.total }} · {{ getNombreUsuario(usuarioActualId) }}</p>
+      <p class="tenue ayuda">Primero los no leídos. Haz clic para ir al ticket.</p>
 
-    <!-- AVISOS -->
-    <div class="columna-derecha">
-      <mat-card class="columna-card">
-        <mat-card-header>
-          <mat-card-title>
-            Avisos
-            <span class="badge-no-leidas" *ngIf="contador.noLeidas > 0">{{ contador.noLeidas }}</span>
-          </mat-card-title>
-          <mat-card-subtitle>
-            {{ contador.noLeidas }} sin leer de {{ contador.total }} · {{ getNombreUsuario(usuarioActualId) }}
-          </mat-card-subtitle>
-        </mat-card-header>
-        <mat-card-content>
-          <div class="acciones-notificaciones">
-            <span class="ayuda-avisos">
-              <mat-icon>info</mat-icon>
-              Primero los no leidos. Haz clic para ir al ticket.
+      <div class="avisos">
+        @for (n of notificaciones; track n.id) {
+          <button type="button" class="aviso" [class]="'aviso ' + claseTipo(n.tipo)" [class.leida]="n.leida" (click)="abrirNotificacion(n)">
+            <span class="aviso-linea">
+              <span class="tipo">@if (!n.leida) { <i class="punto" aria-label="No leído"></i> }{{ etiquetaTipo(n.tipo) }}</span>
+              @if (n.creadaEn) { <span class="tenue">{{ n.creadaEn | date:'dd/MM · HH:mm' }}</span> }
             </span>
-            <button mat-stroked-button (click)="marcarTodasLeidas()"
-                    [disabled]="contador.noLeidas === 0">
-              <mat-icon>done_all</mat-icon> Marcar leidas
-            </button>
-          </div>
-
-          <div class="lista-notificaciones">
-            <div *ngFor="let n of notificaciones; trackBy: trackByNotificacion"
-                 class="item-notificacion"
-                 [ngClass]="[claseTipo(n.tipo), n.leida ? 'leida' : '']"
-                 (click)="abrirNotificacion(n)">
-              <div class="notif-icono">
-                <mat-icon>{{ iconoTipo(n.tipo) }}</mat-icon>
-              </div>
-              <div class="notif-cuerpo">
-                <div class="notif-meta">
-                  <span class="tipo">{{ etiquetaTipo(n.tipo) }}</span>
-                  <span class="fecha" *ngIf="n.creadaEn">{{ n.creadaEn | date:'short' }}</span>
-                </div>
-                <p>{{ n.mensaje }}</p>
-                <small *ngIf="n.ticketId">Ticket #{{ n.ticketId }} · {{ getTituloPorTicket(n.ticketId) }}</small>
-              </div>
-              <span class="punto-no-leido" *ngIf="!n.leida" aria-label="No leido"></span>
-            </div>
-            <div *ngIf="notificaciones.length === 0" class="sin-datos">
-              No tienes avisos por ahora.
-            </div>
-          </div>
-        </mat-card-content>
-      </mat-card>
-    </div>
+            <span class="mensaje">{{ n.mensaje }}</span>
+            @if (n.ticketId) { <span class="tenue">Ticket #{{ n.ticketId }} · {{ getTituloPorTicket(n.ticketId) }}</span> }
+          </button>
+        } @empty {
+          <p class="vacio">No tienes avisos por ahora.</p>
+        }
+      </div>
+    </aside>
   </div>
 </div>

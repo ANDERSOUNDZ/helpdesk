@@ -3,15 +3,6 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map, of } from 'rxjs';
 import { Ticket } from '../models/helpdesk.model';
 
-/** Resumen de las encuestas de satisfaccion (servicio-comunicacion). Definido aqui porque el modelo compartido ya no lo incluye. */
-export interface ResumenEncuestas {
-  totalEncuestas: number;
-  respondidas: number;
-  pendientes: number;
-  promedio: number;
-  distribucion: Record<number, number>;
-}
-
 /** Ticket con los campos de fechas y SLA que expone servicio-tickets (los viejos pueden traerlos en null). */
 export interface TicketMetrica extends Ticket {
   categoriaId?: number | null;
@@ -47,14 +38,6 @@ export class MetricasService {
     return this.http.get<CategoriaMetrica[]>('/categorias').pipe(
       map(lista => (Array.isArray(lista) ? lista : [])),
       catchError(() => of([]))
-    );
-  }
-
-  /** null = el servicio de comunicacion no respondio (el panel muestra "sin datos"). */
-  encuestas(): Observable<ResumenEncuestas | null> {
-    return this.http.get<ResumenEncuestas>('/encuestas/resumen').pipe(
-      map(r => (r && typeof r.promedio === 'number' ? r : null)),
-      catchError(() => of(null))
     );
   }
 

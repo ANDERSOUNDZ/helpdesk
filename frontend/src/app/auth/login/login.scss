@@ -1,35 +1,25 @@
-.login-contenedor {
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  min-height: 100vh;
-  padding: 12vh 16px 16px;
-  background-color: #f8f9fa;
-  box-sizing: border-box;
-}
+.pantalla { display: flex; flex-direction: column; min-height: 100vh; }
 
-.login-tarjeta {
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  max-width: 380px;
-  padding: 8px 8px 16px;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 22px 32px;
+  border-bottom: 1px solid var(--linea);
 }
 
-.login-formulario {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 16px;
-}
+.marca { font-weight: 600; }
 
-.aviso {
-  margin: 12px 0 0;
-  padding: 8px 12px;
-  border-radius: 4px;
-  background: #fff4e5;
-  color: #8a5300;
-}
+main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px; text-align: center; }
 
-.error {
-  margin: 0 0 8px;
-  color: #b00020;
-}
+img { object-fit: contain; mix-blend-mode: multiply; }
+
+h1 { margin: 12px 0 0; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.1; }
+
+.entrada { max-width: 460px; margin: 16px 0 28px; color: var(--gris); font-size: 0.9375rem; line-height: 1.6; }
+
+form { display: flex; flex-direction: column; width: 100%; max-width: 360px; text-align: left; }

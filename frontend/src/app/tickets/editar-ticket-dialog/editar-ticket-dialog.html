@@ -1,15 +1,16 @@
-<h2 mat-dialog-title>
-  Modificar Incidente #{{ data.ticket.id }}
-</h2>
+<div class="modal-cabecera">
+  <span class="sobre">Edición de administrador</span>
+  <h2 mat-dialog-title class="titulo">Modificar incidente #{{ data.ticket.id }}</h2>
+</div>
 
-<mat-dialog-content class="contenido-modal">
-  <div class="formulario-modal">
-    <mat-form-field appearance="outline" class="campo-full">
-      <mat-label>Titulo de la Falla</mat-label>
+<mat-dialog-content>
+  <div class="formulario">
+    <mat-form-field appearance="outline" class="completo">
+      <mat-label>Título de la falla</mat-label>
       <input matInput [(ngModel)]="titulo" required placeholder="Resumen del incidente">
     </mat-form-field>
 
-    <mat-form-field appearance="outline" class="campo-full">
+    <mat-form-field appearance="outline">
       <mat-label>Prioridad</mat-label>
       <mat-select [(ngModel)]="prioridad">
         <mat-option value="BAJA">Baja</mat-option>
@@ -18,21 +19,21 @@
       </mat-select>
     </mat-form-field>
 
-    <mat-form-field appearance="outline" class="campo-full">
-      <mat-label>Categoria</mat-label>
+    <mat-form-field appearance="outline">
+      <mat-label>Categoría</mat-label>
       <mat-select [(ngModel)]="categoriaId">
-        <mat-option *ngFor="let c of data.categorias" [value]="c.id">{{ c.nombre }}</mat-option>
+        @for (c of data.categorias; track c.id) { <mat-option [value]="c.id">{{ c.nombre }}</mat-option> }
       </mat-select>
     </mat-form-field>
 
-    <mat-form-field appearance="outline" class="campo-full">
-      <mat-label>Descripcion y Detalle</mat-label>
-      <textarea matInput [(ngModel)]="descripcion" rows="3" placeholder="Informacion detallada del caso"></textarea>
+    <mat-form-field appearance="outline" class="completo">
+      <mat-label>Descripción y detalle</mat-label>
+      <textarea matInput [(ngModel)]="descripcion" rows="4" placeholder="Información detallada del caso"></textarea>
     </mat-form-field>
   </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="cancelar()">Cancelar</button>
-  <button mat-flat-button color="primary" [disabled]="!titulo.trim()" (click)="guardar()">Guardar Cambios</button>
+  <button mat-stroked-button (click)="cancelar()">Cancelar</button>
+  <button mat-flat-button [disabled]="!titulo.trim()" (click)="guardar()">Guardar cambios</button>
 </mat-dialog-actions>

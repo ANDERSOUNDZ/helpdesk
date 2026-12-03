@@ -1,11 +1,9 @@
 import { Component, OnInit, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, FormGroupDirective, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
@@ -20,6 +18,7 @@ import { AsignarDialog } from './asignar-dialog/asignar-dialog';
 import { DetalleDialog } from './detalle-dialog/detalle-dialog';
 import { EditarTicketDialog } from './editar-ticket-dialog/editar-ticket-dialog';
 import { CategoriasDialog } from './categorias-dialog/categorias-dialog';
+import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../shared/etiquetas';
 
 /** La descripcion del ticket guarda "Solicitante: ... [Depto]. Detalle: ..." y la base admite 1000 caracteres. */
 const MAX_DETALLE = 800;
@@ -37,11 +36,9 @@ function noVacio(control: AbstractControl): ValidationErrors | null {
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
-    MatCardModule,
     MatTableModule,
     MatButtonModule,
     MatIconModule,
-    MatChipsModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -75,6 +72,26 @@ export class Tickets implements OnInit, OnDestroy {
   /** El tecnico puede ver, pero no escribir, en un ticket que tiene otro tecnico. */
   esSoloLectura(t: Ticket): boolean {
     return !!this.auth.usuario() && this.auth.puede("TECNICO") && !this.puedeAtender(t);
+  }
+
+  readonly etiquetaEstado = etiquetaEstado;
+  readonly etiquetaPrioridad = etiquetaPrioridad;
+  readonly partes = partesDescripcion;
+
+  /** El administrador abre el formulario de alta cuando lo necesita; el solicitante lo ve siempre. */
+  readonly formularioAbierto = signal(false);
+
+  get formularioVisible(): boolean {
+    if (!this.auth.puede('SOLICITANTE', 'ADMINISTRADOR')) return false;
+    return !this.auth.puede('ADMINISTRADOR') || this.formularioAbierto();
+  }
+
+  /** Filas en las que este usuario no tiene ninguna accion disponible. */
+  sinAcciones(t: Ticket): boolean {
+    if (this.auth.puede('ADMINISTRADOR') || this.esSoloLectura(t)) return false;
+    if (t.estado === 'ABIERTO') return !this.auth.puede('TECNICO');
+    if (t.estado === 'EN_PROGRESO') return !(this.auth.puede('TECNICO') && this.puedeAtender(t));
+    return !this.auth.puede('SOLICITANTE');
   }
 
   @ViewChild(FormGroupDirective) private formDirective?: FormGroupDirective;
@@ -183,9 +200,9 @@ export class Tickets implements OnInit, OnDestroy {
   }
 
   getNombreTecnico(tecnicoId?: number | null): string {
-    if (!tecnicoId) return 'Sin Asignar';
+    if (!tecnicoId) return 'Sin asignar';
     const tec = this.usuarios().find(u => u.id === tecnicoId);
-    return tec ? `${tec.nombre} (#${tec.id})` : `Tecnico #${tecnicoId}`;
+    return tec ? tec.nombre : `Tecnico #${tecnicoId}`;
   }
 
   // --- FILTROS Y PAGINACION ---

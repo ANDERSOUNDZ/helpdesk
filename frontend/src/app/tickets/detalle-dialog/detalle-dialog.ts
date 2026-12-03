@@ -6,8 +6,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatDividerModule } from '@angular/material/divider';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { HelpdeskService } from '../../services/helpdesk.service';
 import { AuthService } from '../../auth/auth.service';
@@ -20,6 +18,8 @@ export interface DetalleDialogData {
   soloLectura?: boolean;
 }
 
+import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../../shared/etiquetas';
+
 @Component({
   selector: 'app-detalle-dialog',
   standalone: true,
@@ -30,9 +30,7 @@ export interface DetalleDialogData {
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatIconModule,
-    MatChipsModule,
-    MatDividerModule
+    MatIconModule
   ],
   templateUrl: './detalle-dialog.html',
   styleUrl: './detalle-dialog.scss',
@@ -40,6 +38,9 @@ export interface DetalleDialogData {
 export class DetalleDialog implements OnInit {
   readonly dialogRef = inject(MatDialogRef<DetalleDialog>);
   readonly data: DetalleDialogData = inject(MAT_DIALOG_DATA);
+  readonly etiquetaEstado = etiquetaEstado;
+  readonly etiquetaPrioridad = etiquetaPrioridad;
+  readonly partes = partesDescripcion(this.data.ticket.descripcion);
   private helpdeskService = inject(HelpdeskService);
   private snackBar = inject(MatSnackBar);
   private cdr = inject(ChangeDetectorRef);

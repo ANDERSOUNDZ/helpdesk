@@ -1,9 +1,7 @@
 import { Component, inject, OnInit, OnDestroy, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
 import { MatTableModule } from '@angular/material/table';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -12,11 +10,12 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subscription, catchError, forkJoin, interval, of } from 'rxjs';
+import { Subscription, catchError, interval, of } from 'rxjs';
 import { HelpdeskService } from '../services/helpdesk.service';
 import { AuthService } from '../auth/auth.service';
 import { Usuario } from '../models/helpdesk.model';
-import { CategoriaMetrica, MetricasService, ResumenEncuestas, TicketMetrica } from './metricas.service';
+import { CategoriaMetrica, MetricasService, TicketMetrica } from './metricas.service';
+import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../shared/etiquetas';
 
 interface Barra {
   etiqueta: string;
@@ -55,9 +54,7 @@ const HORA_MS = 3_600_000;
   imports: [
     CommonModule,
     FormsModule,
-    MatCardModule,
     MatTableModule,
-    MatChipsModule,
     MatButtonModule,
     MatIconModule,
     MatFormFieldModule,
@@ -78,13 +75,11 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly tickets = signal<TicketMetrica[]>([]);
   readonly usuarios = signal<Usuario[]>([]);
   readonly categorias = signal<CategoriaMetrica[]>([]);
-  readonly encuestas = signal<ResumenEncuestas | null>(null);
   readonly ticketsDisponibles = signal(true);
   readonly cargado = signal(false);
   readonly exportando = signal(false);
 
   private firmaTickets = '';
-  private firmaEncuestas = '';
   private firmaUsuarios = '';
   private firmaCategorias = '';
 
@@ -144,18 +139,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly porEstado = computed<Barra[]>(() => {
     const k = this.kpis();
     return this.barras([
-      { etiqueta: 'ABIERTO', cantidad: k.abiertos, clase: 'barra-abierto' },
-      { etiqueta: 'EN_PROGRESO', cantidad: k.enProgreso, clase: 'barra-progreso' },
-      { etiqueta: 'RESUELTO', cantidad: k.resueltos, clase: 'barra-resuelto' }
+      { etiqueta: 'Abierto', cantidad: k.abiertos, clase: 'barra-abierto' },
+      { etiqueta: 'En progreso', cantidad: k.enProgreso, clase: 'barra-progreso' },
+      { etiqueta: 'Resuelto', cantidad: k.resueltos, clase: 'barra-resuelto' }
     ]);
   });
 
   readonly porPrioridad = computed<Barra[]>(() => {
     const lista = this.tickets();
     return this.barras([
-      { etiqueta: 'ALTA', cantidad: lista.filter(t => t.prioridad === 'ALTA').length, clase: 'barra-alta' },
-      { etiqueta: 'MEDIA', cantidad: lista.filter(t => t.prioridad === 'MEDIA').length, clase: 'barra-media' },
-      { etiqueta: 'BAJA', cantidad: lista.filter(t => t.prioridad === 'BAJA').length, clase: 'barra-baja' }
+      { etiqueta: 'Alta (SLA 8h)', cantidad: lista.filter(t => t.prioridad === 'ALTA').length, clase: 'barra-alta' },
+      { etiqueta: 'Media (SLA 24h)', cantidad: lista.filter(t => t.prioridad === 'MEDIA').length, clase: 'barra-media' },
+      { etiqueta: 'Baja (SLA 72h)', cantidad: lista.filter(t => t.prioridad === 'BAJA').length, clase: 'barra-baja' }
     ]);
   });
 
@@ -188,25 +183,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       mapa.set(t.tecnicoId, fila);
     }
     return [...mapa.values()].sort((a, b) => b.asignados - a.asignados);
-  });
-
-  // --- SATISFACCION DEL CLIENTE ---
-  readonly csat = computed(() => {
-    const e = this.encuestas();
-    if (!e) return null;
-    const respondidas = e.respondidas ?? 0;
-    const items = [5, 4, 3, 2, 1].map(nota => {
-      const cantidad = Number((e.distribucion ?? {})[nota] ?? 0);
-      return { nota, cantidad, ancho: respondidas ? (cantidad / respondidas) * 100 : 0 };
-    });
-    return {
-      promedio: e.promedio ?? 0,
-      respondidas,
-      pendientes: e.pendientes ?? 0,
-      total: e.totalEncuestas ?? 0,
-      tasaRespuesta: e.totalEncuestas ? (respondidas / e.totalEncuestas) * 100 : null,
-      items
-    };
   });
 
   // --- TENDENCIA (ULTIMOS 14 DIAS) ---
@@ -305,6 +281,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     || this.filtroTecnico() !== '' || this.filtroCategoria() !== '' || this.soloVencidos()
   );
 
+  readonly etiquetaEstado = etiquetaEstado;
+  readonly etiquetaPrioridad = etiquetaPrioridad;
+  readonly partes = partesDescripcion;
+
   trackPorId = (_: number, t: TicketMetrica) => t.id;
 
   ngOnInit(): void {
@@ -339,25 +319,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   cargarDatos(): void {
-    forkJoin({
-      tickets: this.helpdeskService.getTickets().pipe(catchError(() => of(null))),
-      encuestas: this.metricas.encuestas()
-    }).subscribe(({ tickets, encuestas }) => {
+    this.helpdeskService.getTickets().pipe(catchError(() => of(null))).subscribe((tickets) => {
       this.cargado.set(true);
-      if (tickets === null) {
-        this.ticketsDisponibles.set(false);
-      } else {
-        this.ticketsDisponibles.set(true);
-        const firma = JSON.stringify(tickets);
-        if (firma !== this.firmaTickets) {
-          this.firmaTickets = firma;
-          this.tickets.set([...(tickets as TicketMetrica[])]);
-        }
-      }
-      const firmaE = JSON.stringify(encuestas);
-      if (firmaE !== this.firmaEncuestas) {
-        this.firmaEncuestas = firmaE;
-        this.encuestas.set(encuestas);
+      this.ticketsDisponibles.set(tickets !== null);
+      if (tickets === null) return;
+      const firma = JSON.stringify(tickets);
+      if (firma !== this.firmaTickets) {
+        this.firmaTickets = firma;
+        this.tickets.set([...(tickets as TicketMetrica[])]);
       }
     });
   }
@@ -395,26 +364,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   nombreCategoria(id?: number | null): string {
-    if (!id) return 'Sin categoria';
+    if (!id) return 'Sin categoría';
     return this.categorias().find(c => c.id === id)?.nombre ?? `Categoria #${id}`;
   }
 
   getNombreUsuario(id?: number | null): string {
-    if (!id) return 'Sin Asignar';
+    if (!id) return 'Sin asignar';
     const u = this.usuarios().find(x => x.id === id);
     return u ? u.nombre : `Tecnico #${id}`;
-  }
-
-  extraerSolicitante(ticket: TicketMetrica): string {
-    if (!ticket.descripcion) return 'Usuario General';
-    if (ticket.descripcion.startsWith('Solicitante:')) {
-      const fin = ticket.descripcion.indexOf('. Detalle:');
-      if (fin !== -1) {
-        return ticket.descripcion.substring(13, fin).trim();
-      }
-      return ticket.descripcion.replace('Solicitante:', '').replace('.', '').trim();
-    }
-    return 'Usuario General';
   }
 
   // --- FILTROS Y PAGINACION ---
