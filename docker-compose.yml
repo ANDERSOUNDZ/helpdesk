@@ -27,7 +27,7 @@ services:
       POSTGRES_PASSWORD: postgres
     command: ["postgres", "-c", "shared_buffers=48MB", "-c", "max_connections=40"]
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5442:5432"
     volumes:
       - datos:/var/lib/postgresql/data
       - ./docker/postgres:/docker-entrypoint-initdb.d:ro
@@ -59,6 +59,25 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+
+  # Puerta de entrada unica: el frontend solo habla con el 8000; los destinos se buscan en Eureka.
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8000/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    environment:
+      EUREKA_URL: http://eureka-server:8081/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    mem_limit: 320m
 
   servicio-tickets:
     build: ./services/servicio-tickets
