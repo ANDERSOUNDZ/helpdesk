@@ -55,6 +55,9 @@ class SeguridadConfigTest {
     private MockMvc mvc;
 
     @MockitoBean
+    private ValidadorTecnico validadorTecnico;
+
+    @MockitoBean
     private TicketService ticketService;
 
     @MockitoBean

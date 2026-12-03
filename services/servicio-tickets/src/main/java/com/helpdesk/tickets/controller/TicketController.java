@@ -1,5 +1,6 @@
 package com.helpdesk.tickets.controller;
 
+import com.helpdesk.tickets.config.ValidadorTecnico;
 import com.helpdesk.tickets.dto.PaginaTickets;
 import com.helpdesk.tickets.dto.ResultadoLote;
 import com.helpdesk.tickets.dto.ResumenHoras;
@@ -39,8 +40,11 @@ public class TicketController {
     private final HistorialService historialService;
     private final HorasService horasService;
 
+    private final ValidadorTecnico validadorTecnico;
+
     public TicketController(TicketService ticketService, HistorialService historialService,
-                            HorasService horasService) {
+                            HorasService horasService, ValidadorTecnico validadorTecnico) {
+        this.validadorTecnico = validadorTecnico;
         this.ticketService = ticketService;
         this.historialService = historialService;
         this.horasService = horasService;
@@ -115,6 +119,7 @@ public class TicketController {
 
     @PutMapping("/tickets/{id}/asignar/{tecnicoId}")
     public Ticket asignarTicket(@PathVariable Long id, @PathVariable Long tecnicoId) {
+        validadorTecnico.exigirTecnico(tecnicoId);
         return ticketService.asignar(id, tecnicoId);
     }
 
@@ -141,6 +146,7 @@ public class TicketController {
 
     @PostMapping("/tickets/lote/asignar")
     public ResultadoLote asignarEnLote(@Valid @RequestBody SolicitudLoteAsignar solicitud) {
+        validadorTecnico.exigirTecnico(solicitud.tecnicoId());
         return ticketService.asignarEnLote(solicitud);
     }
 
