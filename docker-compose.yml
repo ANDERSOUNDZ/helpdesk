@@ -94,6 +94,8 @@ services:
       DB_URL: jdbc:postgresql://db:5432/tickets_db
       DB_USUARIO: tickets
       DB_CLAVE: tickets
+      # Al asignar comprueba que el destinatario sea tecnico.
+      IDENTIDAD_URL: http://servicio-identidad:8083
     depends_on:
       <<: *infra-deps
       db:
@@ -139,6 +141,8 @@ services:
       DB_URL: jdbc:postgresql://db:5432/comunicacion_db
       DB_USUARIO: comunicacion
       DB_CLAVE: comunicacion
+      # Permisos de la bitacora: pregunta de quien es cada ticket.
+      TICKETS_URL: http://servicio-tickets:8080
     depends_on:
       <<: *infra-deps
       db:
