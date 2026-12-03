@@ -128,11 +128,15 @@ public class ComunicacionService {
         return notificaciones.marcarTodasLeidas(usuarioId, Instant.now());
     }
 
-    @Transactional
-    public Notificacion marcarLeida(Long id) {
-        Notificacion notificacion = notificaciones.findById(id)
+    public Notificacion obtenerNotificacion(Long id) {
+        return notificaciones.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "No existe la notificacion con id " + id));
+    }
+
+    @Transactional
+    public Notificacion marcarLeida(Long id) {
+        Notificacion notificacion = obtenerNotificacion(id);
         if (!notificacion.isLeida()) {
             notificacion.setLeida(true);
             notificacion.setLeidaEn(Instant.now());
