@@ -1,0 +1,57 @@
+server:
+  port: 8000
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # lb://nombre = el gateway pregunta a Eureka donde esta el servicio. StripPrefix quita el /api.
+          # El encabezado Authorization se reenvia tal cual: cada servicio sigue validando el token.
+          routes:
+            - id: tickets
+              uri: lb://servicio-tickets
+              predicates:
+                - Path=/api/tickets/**,/api/categorias/**
+              filters:
+                - StripPrefix=1
+            - id: identidad
+              uri: lb://servicio-identidad
+              predicates:
+                - Path=/api/auth/**,/api/usuarios/**
+              filters:
+                - StripPrefix=1
+            - id: comunicacion
+              uri: lb://servicio-comunicacion
+              predicates:
+                - Path=/api/comentarios/**,/api/notificaciones/**
+              filters:
+                - StripPrefix=1
+            - id: estadisticas
+              uri: lb://servicio-estadisticas
+              predicates:
+                - Path=/api/estadisticas/**,/api/resumen/**
+              filters:
+                - StripPrefix=1
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                # El tunel de Cloudflare (docs/TUNEL_CLOUDFLARE.md) llega con su propio origen.
+                allowed-origin-patterns: ${CORS_ORIGENES:http://localhost:4200,https://*.trycloudflare.com}
+                allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+                allowed-headers: "*"
+
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    registry-fetch-interval-seconds: 5
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8081/eureka/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
