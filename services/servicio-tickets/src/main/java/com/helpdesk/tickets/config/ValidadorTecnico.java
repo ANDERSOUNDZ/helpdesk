@@ -48,11 +48,11 @@ public class ValidadorTecnico {
             throw invalido("No existe el usuario con id " + usuarioId);
         } catch (RestClientException e) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "No se pudo comprobar el tecnico: servicio-identidad no responde");
+                    "No se pudo comprobar el técnico: servicio-identidad no responde");
         }
         Object rol = usuario == null ? null : usuario.get("rol");
         if (!"TECNICO".equals(rol) && !"ADMINISTRADOR".equals(rol)) {
-            throw invalido("Solo se puede asignar a un tecnico o a un administrador");
+            throw invalido("Solo se puede asignar a un técnico o a un administrador");
         }
     }
 

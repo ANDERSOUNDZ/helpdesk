@@ -12,6 +12,8 @@ public interface PublicadorEventos {
 
     void publicar(TicketEstadoCambiadoEvent evento);
 
+    void publicar(TicketEliminadoEvent evento);
+
     void publicar(TicketSlaPorVencerEvent evento);
 
     void publicar(TicketSlaVencidoEvent evento);

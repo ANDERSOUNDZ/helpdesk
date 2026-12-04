@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
  * Publicador real sobre RabbitMQ (Fase 2). Se activa con EVENTOS_PUBLICADOR=rabbit.
  *
  * Las routing keys y el exchange son el contrato con comunicacion y estadisticas:
- *   ticket.creado, ticket.asignado, ticket.estado-cambiado
+ *   ticket.creado, ticket.asignado, ticket.estado-cambiado, ticket.eliminado,
+ *   ticket.sla-por-vencer, ticket.sla-vencido
  *
  * Si el broker no responde, el ticket se guarda igual (el camino principal no depende del bus)
  * y el fallo queda en el log para revisarlo.
@@ -24,6 +25,7 @@ public class PublicadorEventosRabbit implements PublicadorEventos {
     public static final String ROUTING_KEY_CREADO = "ticket.creado";
     public static final String ROUTING_KEY_ASIGNADO = "ticket.asignado";
     public static final String ROUTING_KEY_ESTADO_CAMBIADO = "ticket.estado-cambiado";
+    public static final String ROUTING_KEY_ELIMINADO = "ticket.eliminado";
     public static final String ROUTING_KEY_SLA_POR_VENCER = "ticket.sla-por-vencer";
     public static final String ROUTING_KEY_SLA_VENCIDO = "ticket.sla-vencido";
 
@@ -51,6 +53,11 @@ public class PublicadorEventosRabbit implements PublicadorEventos {
     @Override
     public void publicar(TicketEstadoCambiadoEvent evento) {
         enviar(ROUTING_KEY_ESTADO_CAMBIADO, evento);
+    }
+
+    @Override
+    public void publicar(TicketEliminadoEvent evento) {
+        enviar(ROUTING_KEY_ELIMINADO, evento);
     }
 
     @Override

@@ -160,10 +160,26 @@ public class ComunicacionService {
         notificacion.setUsuarioId(evento.solicitanteId());
         notificacion.setTicketId(evento.ticketId());
         notificacion.setTipo(TipoNotificacion.TICKET_ESTADO);
-        notificacion.setMensaje("Tu ticket #" + evento.ticketId() + " cambio a " + estado);
+        notificacion.setMensaje("Tu ticket #" + evento.ticketId() + " cambió a " + estado);
         notificacion.setLeida(false);
         notificacion.setCreadaEn(Instant.now());
         return notificaciones.save(notificacion);
+    }
+
+    /** Aviso que nace de un evento de tickets; sin destinatario o sin ticket no hay a quien avisar. */
+    @Transactional
+    public void avisarSobreTicket(Long usuarioId, Long ticketId, String mensaje) {
+        if (usuarioId == null || ticketId == null) {
+            return;
+        }
+        Notificacion notificacion = new Notificacion();
+        notificacion.setUsuarioId(usuarioId);
+        notificacion.setTicketId(ticketId);
+        notificacion.setTipo(TipoNotificacion.SISTEMA);
+        notificacion.setMensaje(mensaje.length() > 500 ? mensaje.substring(0, 500) : mensaje);
+        notificacion.setLeida(false);
+        notificacion.setCreadaEn(Instant.now());
+        notificaciones.save(notificacion);
     }
 
     private String normalizar(String valor, int maximo, String campo) {

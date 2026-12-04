@@ -51,11 +51,10 @@ public class AccesoComunicacion {
             return pedido;
         }
         Actor actor = posible.get();
-        if (!actor.es("ADMINISTRADOR")) {
-            ConsultaTickets.Duenos duenos = tickets.duenos(pedido.ticketId(), actor.token());
-            if (actor.es("TECNICO") && duenos.tecnicoId() != null && !Objects.equals(duenos.tecnicoId(), actor.id())) {
-                throw prohibido("El ticket lo atiende otro tecnico: solo puedes leer sus notas");
-            }
+        // Tambien para el administrador: no se escriben notas en un ticket que no existe.
+        ConsultaTickets.Duenos duenos = tickets.duenos(pedido.ticketId(), actor.token());
+        if (actor.es("TECNICO") && duenos.tecnicoId() != null && !Objects.equals(duenos.tecnicoId(), actor.id())) {
+            throw prohibido("El ticket lo atiende otro técnico: solo puedes leer sus notas");
         }
         return new CrearComentarioRequest(pedido.ticketId(), actor.id(),
                 actor.nombre() != null ? actor.nombre() : pedido.autorNombre(),

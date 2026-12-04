@@ -17,7 +17,8 @@ import org.springframework.web.server.ResponseStatusException;
  * Reglas de "quien ve y quien toca cada ticket" segun el usuario del token:
  * <ul>
  *   <li>SOLICITANTE: solo ve y reabre sus propios tickets; los crea siempre a su nombre.</li>
- *   <li>TECNICO: ve todos. Puede tomar un ticket sin tecnico; una vez tomado solo lo modifica quien lo tiene.</li>
+ *   <li>TECNICO: ve todos. Puede tomar para si un ticket sin tecnico; una vez tomado solo lo modifica quien lo
+ *       tiene (que si puede pasarlo a un companero).</li>
  *   <li>ADMINISTRADOR: ve y modifica todo.</li>
  * </ul>
  * Con el login apagado (sin token) no se restringe nada.
@@ -71,12 +72,18 @@ public class AccesoTickets {
         return actual().filter(Actor::esSolicitante).map(Actor::id).orElse(solicitanteIdPedido);
     }
 
-    /** Un tecnico solo toma tickets sin tecnico (o los suyos); el administrador reasigna cuando quiera. */
-    public void exigirAsignar(Ticket ticket) {
+    /**
+     * Un tecnico toma para si los tickets sin tecnico y puede traspasar los suyos; los de otros solo los ve.
+     * El administrador asigna cuando y a quien quiera.
+     */
+    public void exigirAsignar(Ticket ticket, Long tecnicoDestino) {
         actual().filter(Actor::esTecnico).ifPresent(actor -> {
             Long actual = ticket.getTecnicoId();
             if (actual != null && !actual.equals(actor.id())) {
-                throw prohibido("El ticket ya fue tomado por otro tecnico: solo puedes verlo");
+                throw prohibido("El ticket ya fue tomado por otro técnico: solo puedes verlo");
+            }
+            if (actual == null && !actor.id().equals(tecnicoDestino)) {
+                throw prohibido("Un ticket sin técnico solo puedes tomarlo para ti");
             }
         });
     }
@@ -85,7 +92,7 @@ public class AccesoTickets {
     public void exigirResolver(Ticket ticket) {
         actual().filter(Actor::esTecnico).ifPresent(actor -> {
             if (!actor.id().equals(ticket.getTecnicoId())) {
-                throw prohibido("Solo el tecnico asignado puede finalizar este ticket");
+                throw prohibido("Solo el técnico asignado puede finalizar este ticket");
             }
         });
     }
@@ -106,7 +113,7 @@ public class AccesoTickets {
     public void exigirRegistrarHoras(Ticket ticket, Long tecnicoDeLasHoras) {
         actual().filter(Actor::esTecnico).ifPresent(actor -> {
             if (!actor.id().equals(ticket.getTecnicoId())) {
-                throw prohibido("Solo el tecnico asignado puede registrar horas en este ticket");
+                throw prohibido("Solo el técnico asignado puede registrar horas en este ticket");
             }
             if (!actor.id().equals(tecnicoDeLasHoras)) {
                 throw prohibido("Solo puedes registrar tus propias horas");

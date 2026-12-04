@@ -59,7 +59,7 @@ class AccesoTicketsTest {
         Ticket ajeno = ticket(99L, 77L);
 
         assertDoesNotThrow(() -> acceso.exigirVer(ajeno));
-        assertDoesNotThrow(() -> acceso.exigirAsignar(ajeno));
+        assertDoesNotThrow(() -> acceso.exigirAsignar(ajeno, 5L));
         assertDoesNotThrow(() -> acceso.exigirResolver(ajeno));
         assertDoesNotThrow(() -> acceso.exigirReabrir(ajeno));
         assertEquals(3L, acceso.solicitanteParaCrear(3L));
@@ -102,9 +102,10 @@ class AccesoTicketsTest {
     void unTicketTomadoSoloLoModificaQuienLoTiene() {
         iniciarSesion(TECNICO_A, "TECNICO");
 
-        assertDoesNotThrow(() -> acceso.exigirAsignar(ticket(SOLICITANTE, null)));
-        assertDoesNotThrow(() -> acceso.exigirAsignar(ticket(SOLICITANTE, TECNICO_A)));
-        esProhibido(() -> acceso.exigirAsignar(ticket(SOLICITANTE, TECNICO_B)));
+        assertDoesNotThrow(() -> acceso.exigirAsignar(ticket(SOLICITANTE, null), TECNICO_A));
+        esProhibido(() -> acceso.exigirAsignar(ticket(SOLICITANTE, null), TECNICO_B));
+        assertDoesNotThrow(() -> acceso.exigirAsignar(ticket(SOLICITANTE, TECNICO_A), TECNICO_B));
+        esProhibido(() -> acceso.exigirAsignar(ticket(SOLICITANTE, TECNICO_B), TECNICO_A));
 
         assertDoesNotThrow(() -> acceso.exigirResolver(ticket(SOLICITANTE, TECNICO_A)));
         esProhibido(() -> acceso.exigirResolver(ticket(SOLICITANTE, TECNICO_B)));
@@ -126,7 +127,7 @@ class AccesoTicketsTest {
         Ticket tomado = ticket(SOLICITANTE, TECNICO_B);
 
         assertDoesNotThrow(() -> acceso.exigirVer(tomado));
-        assertDoesNotThrow(() -> acceso.exigirAsignar(tomado));
+        assertDoesNotThrow(() -> acceso.exigirAsignar(tomado, TECNICO_A));
         assertDoesNotThrow(() -> acceso.exigirResolver(tomado));
         assertDoesNotThrow(() -> acceso.exigirReabrir(tomado));
         assertDoesNotThrow(() -> acceso.exigirRegistrarHoras(tomado, TECNICO_B));

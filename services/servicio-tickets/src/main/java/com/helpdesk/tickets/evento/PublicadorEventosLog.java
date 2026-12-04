@@ -31,6 +31,11 @@ public class PublicadorEventosLog implements PublicadorEventos {
     }
 
     @Override
+    public void publicar(TicketEliminadoEvent evento) {
+        log.info("evento ticket.eliminado {}", evento);
+    }
+
+    @Override
     public void publicar(TicketSlaPorVencerEvent evento) {
         log.info("evento ticket.sla-por-vencer {}", evento);
     }

@@ -31,14 +31,14 @@ public class CategoriaService {
     public Categoria obtenerPorId(Long id) {
         return categorias.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "No existe la categoria con id " + id));
+                        HttpStatus.NOT_FOUND, "No existe la categoría con id " + id));
     }
 
     public Categoria crear(Categoria datos) {
         String nombre = validarNombre(datos.getNombre());
         validarDescripcion(datos.getDescripcion());
         if (categorias.existsByNombreIgnoreCase(nombre)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una categoria con ese nombre");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una categoría con ese nombre");
         }
         Categoria nueva = new Categoria(null, nombre, datos.getDescripcion());
         return categorias.save(nueva);
@@ -49,7 +49,7 @@ public class CategoriaService {
         if (datos.getNombre() != null) {
             String nombre = validarNombre(datos.getNombre());
             if (categorias.existsByNombreIgnoreCaseAndIdNot(nombre, id)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una categoria con ese nombre");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una categoría con ese nombre");
             }
             categoria.setNombre(nombre);
         }
@@ -64,7 +64,7 @@ public class CategoriaService {
         Categoria categoria = obtenerPorId(id);
         if (tickets.existsByCategoriaId(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "No se puede eliminar la categoria porque tiene tickets asociados");
+                    "No se puede eliminar la categoría porque tiene tickets asociados");
         }
         categorias.delete(categoria);
     }
@@ -72,13 +72,13 @@ public class CategoriaService {
     public void validarExiste(Long categoriaId) {
         if (categoriaId != null && !categorias.existsById(categoriaId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "No existe la categoria con id " + categoriaId);
+                    "No existe la categoría con id " + categoriaId);
         }
     }
 
     private String validarNombre(String nombre) {
         if (nombre == null || nombre.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre de la categoria es obligatorio");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre de la categoría es obligatorio");
         }
         String limpio = nombre.trim();
         if (limpio.length() > LARGO_MAX_NOMBRE) {
@@ -91,7 +91,7 @@ public class CategoriaService {
     private void validarDescripcion(String descripcion) {
         if (descripcion != null && descripcion.length() > LARGO_MAX_DESCRIPCION) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La descripcion no puede superar los " + LARGO_MAX_DESCRIPCION + " caracteres");
+                    "La descripción no puede superar los " + LARGO_MAX_DESCRIPCION + " caracteres");
         }
     }
 }

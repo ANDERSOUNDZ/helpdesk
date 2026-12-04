@@ -11,6 +11,7 @@ import com.helpdesk.tickets.dto.TicketFiltros;
 import com.helpdesk.tickets.evento.PublicadorEventos;
 import com.helpdesk.tickets.evento.TicketAsignadoEvent;
 import com.helpdesk.tickets.evento.TicketCreadoEvent;
+import com.helpdesk.tickets.evento.TicketEliminadoEvent;
 import com.helpdesk.tickets.evento.TicketEstadoCambiadoEvent;
 import com.helpdesk.tickets.model.EstadoTicket;
 import com.helpdesk.tickets.model.Prioridad;
@@ -132,9 +133,9 @@ public class TicketService {
 
     @Transactional
     public Ticket asignar(Long id, Long tecnicoId) {
-        validarIdPositivo(tecnicoId, "El tecnico es obligatorio");
+        validarIdPositivo(tecnicoId, "El técnico es obligatorio");
         Ticket ticket = obtenerPorId(id);
-        acceso.exigirAsignar(ticket);
+        acceso.exigirAsignar(ticket, tecnicoId);
         if (ticket.getEstado() == EstadoTicket.RESUELTO) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No se puede asignar un ticket ya resuelto");
         }
@@ -189,7 +190,7 @@ public class TicketService {
         }
         if (ticket.getTecnicoId() == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    "El ticket no tiene un tecnico asignado");
+                    "El ticket no tiene un técnico asignado");
         }
 
         EstadoTicket anterior = ticket.getEstado();
@@ -278,12 +279,17 @@ public class TicketService {
         Ticket ticket = obtenerPorId(id);
         historial.registrar(id, "ticket", null, "ELIMINADO");
         tickets.delete(ticket);
+        eventos.publicar(new TicketEliminadoEvent(
+                id,
+                ticket.getEstado() == null ? null : ticket.getEstado().name(),
+                ticket.getSolicitanteId(),
+                Instant.now()));
     }
 
     public ResultadoLote asignarEnLote(SolicitudLoteAsignar solicitud) {
         List<Long> ids = limpiarIds(solicitud == null ? null : solicitud.ticketIds());
         Long tecnicoId = solicitud == null ? null : solicitud.tecnicoId();
-        validarIdPositivo(tecnicoId, "El tecnico es obligatorio");
+        validarIdPositivo(tecnicoId, "El técnico es obligatorio");
 
         int exitosos = 0;
         List<FalloLote> fallidos = new ArrayList<>();
@@ -399,12 +405,12 @@ public class TicketService {
 
     private String validarTitulo(String titulo) {
         if (titulo == null || titulo.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El titulo es obligatorio");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El título es obligatorio");
         }
         String limpio = titulo.trim();
         if (limpio.length() > LARGO_MAX_TITULO) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El titulo no puede superar los " + LARGO_MAX_TITULO + " caracteres");
+                    "El título no puede superar los " + LARGO_MAX_TITULO + " caracteres");
         }
         return limpio;
     }
@@ -412,7 +418,7 @@ public class TicketService {
     private void validarDescripcion(String descripcion) {
         if (descripcion != null && descripcion.length() > LARGO_MAX_DESCRIPCION) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La descripcion no puede superar los " + LARGO_MAX_DESCRIPCION + " caracteres");
+                    "La descripción no puede superar los " + LARGO_MAX_DESCRIPCION + " caracteres");
         }
     }
 
@@ -425,7 +431,7 @@ public class TicketService {
     private void validarCategoria(Long categoriaId) {
         if (!categorias.existsById(categoriaId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "No existe la categoria con id " + categoriaId);
+                    "No existe la categoría con id " + categoriaId);
         }
     }
 
