@@ -1,22 +1,26 @@
-import { Component, inject, OnInit, OnDestroy, computed, signal } from '@angular/core';
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Cargando } from '../shared/cargando';
+import { Component, inject, input, OnInit, OnDestroy, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
 import { MatTableModule } from '@angular/material/table';
-import { MatChipsModule } from '@angular/material/chips';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
-import { MatSnackBar } from '@angular/material/snack-bar';
-import { Subscription, catchError, forkJoin, interval, of } from 'rxjs';
+import { Avisos } from '../shared/avisos';
+import { Subscription, catchError, finalize, interval, of } from 'rxjs';
 import { HelpdeskService } from '../services/helpdesk.service';
 import { AuthService } from '../auth/auth.service';
-import { Usuario } from '../models/helpdesk.model';
-import { CategoriaMetrica, MetricasService, ResumenEncuestas, TicketMetrica } from './metricas.service';
+import { ResumenTickets, Usuario } from '../models/helpdesk.model';
+import { MatDialog } from '@angular/material/dialog';
+import { ConfirmarDialog } from '../shared/confirmar-dialog';
+import { CategoriaMetrica, MetricasService, TicketMetrica } from './metricas.service';
+import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../shared/etiquetas';
+import { textoBuscado } from '../shared/bitacora';
+import { Cabecera } from '../shared/cabecera';
 
 interface Barra {
   etiqueta: string;
@@ -40,26 +44,29 @@ interface DiaTendencia {
   etiqueta: string;
   creados: number;
   resueltos: number;
-  altoCreados: number;
-  altoResueltos: number;
+  /** Posicion en el grafico, de 0 a 100. */
+  x: number;
+  yCreados: number;
+  yResueltos: number;
 }
 
 const DIAS_TENDENCIA = 14;
 const HORA_MS = 3_600_000;
+const COLOR_BARRA: Record<string, string> = {
+  'barra-abierto': '#0042e0', 'barra-progreso': '#d97706', 'barra-resuelto': '#15803d',
+  'barra-alta': '#dc2626', 'barra-media': '#0042e0', 'barra-baja': '#94a3b8'
+};
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
   templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.scss',
-  imports: [
+  styleUrls: ['./dashboard.component.scss', './graficos.scss'],
+  imports: [Cabecera, MatProgressSpinnerModule, Cargando, 
     CommonModule,
     FormsModule,
-    MatCardModule,
     MatTableModule,
-    MatChipsModule,
     MatButtonModule,
-    MatIconModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -68,23 +75,29 @@ const HORA_MS = 3_600_000;
   ],
 })
 export class DashboardComponent implements OnInit, OnDestroy {
+  /** Las metricas y la tabla de reportes son dos secciones del menu que comparten estos datos. */
+  readonly seccion = input<'metricas' | 'reportes'>('metricas');
+
   private helpdeskService = inject(HelpdeskService);
   private metricas = inject(MetricasService);
   readonly auth = inject(AuthService);
-  private snackBar = inject(MatSnackBar);
+  private avisos = inject(Avisos);
+  private dialog = inject(MatDialog);
   private autoRefreshSub?: Subscription;
 
   // --- DATOS CRUDOS (se repintan solo si cambian) ---
   readonly tickets = signal<TicketMetrica[]>([]);
   readonly usuarios = signal<Usuario[]>([]);
   readonly categorias = signal<CategoriaMetrica[]>([]);
-  readonly encuestas = signal<ResumenEncuestas | null>(null);
   readonly ticketsDisponibles = signal(true);
   readonly cargado = signal(false);
   readonly exportando = signal(false);
+  readonly actualizando = signal(false);
+  readonly reiniciando = signal(false);
+  /** Contadores que lleva servicio-estadisticas con los eventos de tickets; null si no responde. */
+  readonly contadores = signal<ResumenTickets | null>(null);
 
   private firmaTickets = '';
-  private firmaEncuestas = '';
   private firmaUsuarios = '';
   private firmaCategorias = '';
 
@@ -100,7 +113,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly opcionesPagina = [5, 10, 25];
 
   columnasReporte: string[] = ['id', 'titulo', 'solicitante', 'categoria', 'prioridad', 'estado', 'tecnico', 'creado', 'sla'];
-  readonly columnasCarga: string[] = ['tecnico', 'asignados', 'enProgreso', 'resueltos'];
+  readonly columnasCarga: string[] = ['tecnico', 'asignados', 'enProgreso', 'resueltos', 'avance'];
 
   // --- KPIs ---
   readonly kpis = computed(() => {
@@ -144,18 +157,18 @@ export class DashboardComponent implements OnInit, OnDestroy {
   readonly porEstado = computed<Barra[]>(() => {
     const k = this.kpis();
     return this.barras([
-      { etiqueta: 'ABIERTO', cantidad: k.abiertos, clase: 'barra-abierto' },
-      { etiqueta: 'EN_PROGRESO', cantidad: k.enProgreso, clase: 'barra-progreso' },
-      { etiqueta: 'RESUELTO', cantidad: k.resueltos, clase: 'barra-resuelto' }
+      { etiqueta: 'Abierto', cantidad: k.abiertos, clase: 'barra-abierto' },
+      { etiqueta: 'En progreso', cantidad: k.enProgreso, clase: 'barra-progreso' },
+      { etiqueta: 'Resuelto', cantidad: k.resueltos, clase: 'barra-resuelto' }
     ]);
   });
 
   readonly porPrioridad = computed<Barra[]>(() => {
     const lista = this.tickets();
     return this.barras([
-      { etiqueta: 'ALTA', cantidad: lista.filter(t => t.prioridad === 'ALTA').length, clase: 'barra-alta' },
-      { etiqueta: 'MEDIA', cantidad: lista.filter(t => t.prioridad === 'MEDIA').length, clase: 'barra-media' },
-      { etiqueta: 'BAJA', cantidad: lista.filter(t => t.prioridad === 'BAJA').length, clase: 'barra-baja' }
+      { etiqueta: 'Alta (SLA 8h)', cantidad: lista.filter(t => t.prioridad === 'ALTA').length, clase: 'barra-alta' },
+      { etiqueta: 'Media (SLA 24h)', cantidad: lista.filter(t => t.prioridad === 'MEDIA').length, clase: 'barra-media' },
+      { etiqueta: 'Baja (SLA 72h)', cantidad: lista.filter(t => t.prioridad === 'BAJA').length, clase: 'barra-baja' }
     ]);
   });
 
@@ -170,6 +183,24 @@ export class DashboardComponent implements OnInit, OnDestroy {
       .map(([etiqueta, cantidad]) => ({ etiqueta, cantidad, clase: 'barra-categoria' }));
     return this.barras(items);
   });
+
+  /** Anillos de estado y prioridad: cada tramo ocupa su porcentaje del total. */
+  readonly anillos = computed(() => [
+    { titulo: 'Por estado', ayuda: 'En qué etapa de atención están.', barras: this.porEstado() },
+    { titulo: 'Por prioridad', ayuda: 'Qué tan urgentes son.', barras: this.porPrioridad() }
+  ].map(grupo => {
+    let desde = 0;
+    const tramos = grupo.barras.filter(b => b.pct > 0).map(b => {
+      const tramo = `${COLOR_BARRA[b.clase]} ${desde}% ${desde + b.pct}%`;
+      desde += b.pct;
+      return tramo;
+    });
+    return {
+      ...grupo,
+      total: grupo.barras.reduce((suma, b) => suma + b.cantidad, 0),
+      fondo: tramos.length ? `conic-gradient(${tramos.join(', ')})` : '#e8eaed'
+    };
+  }));
 
   readonly cargaTecnicos = computed<CargaTecnico[]>(() => {
     const mapa = new Map<number, CargaTecnico>();
@@ -188,25 +219,6 @@ export class DashboardComponent implements OnInit, OnDestroy {
       mapa.set(t.tecnicoId, fila);
     }
     return [...mapa.values()].sort((a, b) => b.asignados - a.asignados);
-  });
-
-  // --- SATISFACCION DEL CLIENTE ---
-  readonly csat = computed(() => {
-    const e = this.encuestas();
-    if (!e) return null;
-    const respondidas = e.respondidas ?? 0;
-    const items = [5, 4, 3, 2, 1].map(nota => {
-      const cantidad = Number((e.distribucion ?? {})[nota] ?? 0);
-      return { nota, cantidad, ancho: respondidas ? (cantidad / respondidas) * 100 : 0 };
-    });
-    return {
-      promedio: e.promedio ?? 0,
-      respondidas,
-      pendientes: e.pendientes ?? 0,
-      total: e.totalEncuestas ?? 0,
-      tasaRespuesta: e.totalEncuestas ? (respondidas / e.totalEncuestas) * 100 : null,
-      items
-    };
   });
 
   // --- TENDENCIA (ULTIMOS 14 DIAS) ---
@@ -236,20 +248,30 @@ export class DashboardComponent implements OnInit, OnDestroy {
         resueltos.set(clave, (resueltos.get(clave) ?? 0) + 1);
       }
     }
-    const maximo = Math.max(1, ...dias.map(d => Math.max(creados.get(d.clave) ?? 0, resueltos.get(d.clave) ?? 0)));
-    const serie: DiaTendencia[] = dias.map(d => {
+    const maximo = Math.max(...dias.map(d => Math.max(creados.get(d.clave) ?? 0, resueltos.get(d.clave) ?? 0)));
+    // Tope par para que la linea media del eje sea un numero entero.
+    const tope = Math.max(2, Math.ceil(maximo / 2) * 2);
+    const serie: DiaTendencia[] = dias.map((d, i) => {
       const c = creados.get(d.clave) ?? 0;
       const r = resueltos.get(d.clave) ?? 0;
       return {
         etiqueta: d.etiqueta,
         creados: c,
         resueltos: r,
-        altoCreados: (c / maximo) * 100,
-        altoResueltos: (r / maximo) * 100
+        x: ((i + 0.5) / dias.length) * 100,
+        yCreados: 100 - (c / tope) * 100,
+        yResueltos: 100 - (r / tope) * 100
       };
     });
+    const linea = (y: (d: DiaTendencia) => number) => serie.map(d => `${d.x},${y(d)}`).join(' ');
+    const area = (puntos: string) => `${serie[0].x},100 ${puntos} ${serie[serie.length - 1].x},100`;
+    const lineaCreados = linea(d => d.yCreados);
     return {
       serie,
+      tope,
+      lineaCreados,
+      lineaResueltos: linea(d => d.yResueltos),
+      areaCreados: area(lineaCreados),
       totalCreados: serie.reduce((s, d) => s + d.creados, 0),
       totalResueltos: serie.reduce((s, d) => s + d.resueltos, 0),
       sinFecha
@@ -270,7 +292,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
 
   /** Filtrados y ordenados del mas nuevo al mas antiguo. */
   readonly filtrados = computed(() => {
-    const buscado = this.texto().trim().toLowerCase();
+    const buscado = textoBuscado(this.texto());
     const estado = this.filtroEstado();
     const prioridad = this.filtroPrioridad();
     const tecnico = this.filtroTecnico();
@@ -305,6 +327,10 @@ export class DashboardComponent implements OnInit, OnDestroy {
     || this.filtroTecnico() !== '' || this.filtroCategoria() !== '' || this.soloVencidos()
   );
 
+  readonly etiquetaEstado = etiquetaEstado;
+  readonly etiquetaPrioridad = etiquetaPrioridad;
+  readonly partes = partesDescripcion;
+
   trackPorId = (_: number, t: TicketMetrica) => t.id;
 
   ngOnInit(): void {
@@ -338,33 +364,39 @@ export class DashboardComponent implements OnInit, OnDestroy {
     });
   }
 
-  cargarDatos(): void {
-    forkJoin({
-      tickets: this.helpdeskService.getTickets().pipe(catchError(() => of(null))),
-      encuestas: this.metricas.encuestas()
-    }).subscribe(({ tickets, encuestas }) => {
+  private cargarContadores(): void {
+    this.helpdeskService.getResumen().pipe(catchError(() => of(null))).subscribe(res => this.contadores.set(res));
+  }
+
+  cargarDatos(alTerminar?: () => void): void {
+    if (this.seccion() === 'metricas') this.cargarContadores();
+    // Si identidad no respondio al entrar, se vuelve a intentar: si no, la tabla muestra "Tecnico #id".
+    if (this.cargado() && !this.usuarios().length) this.cargarReferencias();
+    this.helpdeskService.getTickets().pipe(catchError(() => of(null)), finalize(() => alTerminar?.())).subscribe((tickets) => {
       this.cargado.set(true);
-      if (tickets === null) {
-        this.ticketsDisponibles.set(false);
-      } else {
-        this.ticketsDisponibles.set(true);
-        const firma = JSON.stringify(tickets);
-        if (firma !== this.firmaTickets) {
-          this.firmaTickets = firma;
-          this.tickets.set([...(tickets as TicketMetrica[])]);
-        }
-      }
-      const firmaE = JSON.stringify(encuestas);
-      if (firmaE !== this.firmaEncuestas) {
-        this.firmaEncuestas = firmaE;
-        this.encuestas.set(encuestas);
+      this.ticketsDisponibles.set(tickets !== null);
+      if (tickets === null) return;
+      const firma = JSON.stringify(tickets);
+      if (firma !== this.firmaTickets) {
+        this.firmaTickets = firma;
+        this.tickets.set([...(tickets as TicketMetrica[])]);
+        // Una categoria o un tecnico creados despues de entrar: se vuelven a pedir los nombres.
+        if (this.faltanNombres()) this.cargarReferencias();
       }
     });
   }
 
+  private faltanNombres(): boolean {
+    const categorias = new Set(this.categorias().map(c => c.id));
+    const usuarios = new Set(this.usuarios().map(u => u.id));
+    return !!categorias.size && !!usuarios.size && this.tickets().some(t =>
+      (!!t.categoriaId && !categorias.has(t.categoriaId)) || (!!t.tecnicoId && !usuarios.has(t.tecnicoId)));
+  }
+
   actualizar(): void {
+    this.actualizando.set(true);
     this.cargarReferencias();
-    this.cargarDatos();
+    this.cargarDatos(() => this.actualizando.set(false));
   }
 
   // --- AYUDAS DE FORMATO ---
@@ -388,6 +420,12 @@ export class DashboardComponent implements OnInit, OnDestroy {
     return !!t.fechaLimite && Date.parse(t.fechaLimite) < ahora;
   }
 
+  /** Menos de una hora se lee mejor en minutos. */
+  duracion(horas: number | null): string {
+    if (horas === null) return '—';
+    return horas < 1 ? `${Math.max(1, Math.round(horas * 60))} min` : `${Math.round(horas * 10) / 10} h`;
+  }
+
   estadoSla(t: TicketMetrica): 'vencido' | 'resuelto' | 'plazo' | 'sin' {
     if (!t.fechaLimite) return 'sin';
     if (t.estado === 'RESUELTO') return 'resuelto';
@@ -395,26 +433,14 @@ export class DashboardComponent implements OnInit, OnDestroy {
   }
 
   nombreCategoria(id?: number | null): string {
-    if (!id) return 'Sin categoria';
-    return this.categorias().find(c => c.id === id)?.nombre ?? `Categoria #${id}`;
+    if (!id) return 'Sin categoría';
+    return this.categorias().find(c => c.id === id)?.nombre ?? `Categoría #${id}`;
   }
 
   getNombreUsuario(id?: number | null): string {
-    if (!id) return 'Sin Asignar';
+    if (!id) return 'Sin asignar';
     const u = this.usuarios().find(x => x.id === id);
-    return u ? u.nombre : `Tecnico #${id}`;
-  }
-
-  extraerSolicitante(ticket: TicketMetrica): string {
-    if (!ticket.descripcion) return 'Usuario General';
-    if (ticket.descripcion.startsWith('Solicitante:')) {
-      const fin = ticket.descripcion.indexOf('. Detalle:');
-      if (fin !== -1) {
-        return ticket.descripcion.substring(13, fin).trim();
-      }
-      return ticket.descripcion.replace('Solicitante:', '').replace('.', '').trim();
-    }
-    return 'Usuario General';
+    return u ? u.nombre : `Técnico #${id}`;
   }
 
   // --- FILTROS Y PAGINACION ---
@@ -451,7 +477,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
       prioridad: this.filtroPrioridad() || undefined,
       tecnicoId: tecnico === '' ? undefined : tecnico,
       categoriaId: categoria === '' ? undefined : categoria,
-      q: this.texto().trim() || undefined,
+      q: textoBuscado(this.texto()) || undefined,
       vencidos: this.soloVencidos() || undefined
     }).subscribe({
       next: (blob) => {
@@ -465,18 +491,32 @@ export class DashboardComponent implements OnInit, OnDestroy {
       },
       error: () => {
         this.exportando.set(false);
-        this.snackBar.open('No se pudo exportar el CSV (solo el administrador puede hacerlo)', 'Cerrar', { duration: 4000 });
+        this.avisos.error('No se pudo exportar el CSV (solo el administrador puede hacerlo)');
       }
     });
   }
 
   resetearEstadisticas(): void {
-    this.helpdeskService.resetearEstadisticas().subscribe({
+    this.dialog.open(ConfirmarDialog, {
+      width: '420px',
+      data: {
+        titulo: 'Reiniciar contadores',
+        mensaje: 'Los contadores de servicio-estadísticas vuelven a cero. Los tickets no se tocan.',
+        accion: 'Reiniciar'
+      }
+    }).afterClosed().subscribe((confirmado: boolean) => {
+      if (confirmado) this.reiniciarContadores();
+    });
+  }
+
+  private reiniciarContadores(): void {
+    this.reiniciando.set(true);
+    this.helpdeskService.resetearEstadisticas().pipe(finalize(() => this.reiniciando.set(false))).subscribe({
       next: () => {
-        this.snackBar.open('Contadores reiniciados en servicio-estadisticas', 'Cerrar', { duration: 3000 });
+        this.avisos.exito('Contadores reiniciados en servicio-estadísticas');
         this.cargarDatos();
       },
-      error: () => this.snackBar.open('Error al resetear metricas', 'Cerrar', { duration: 3000 })
+      error: () => this.avisos.error('Error al reiniciar los contadores')
     });
   }
 }

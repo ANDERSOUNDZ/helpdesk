@@ -296,7 +296,7 @@ Desde la raíz del proyecto para demostraciones o pruebas de integración:
 cd HelpDesk
 docker compose up -d --build
 ```
-- Levanta una sola base PostgreSQL (puerto `5432`) con las 4 bases inicializadas, los 4 microservicios, **Eureka** (`:8081`), **Config Server** (`:8888`) y pgAdmin (`:5055`).
+- Levanta una sola base PostgreSQL (puerto `5442` en tu PC, `5432` dentro de Docker) con las 4 bases inicializadas, los 4 microservicios, **Eureka** (`:8081`), **Config Server** (`:8888`) y pgAdmin (`:5055`).
 - El frontend se levanta aparte: `cd frontend && npm install && npm start` (puerto `4200`).
 - El login con roles viene **apagado por defecto**. Para encenderlo, copia `.env.example` como `.env`, completa `AUTH_ENABLED=true`, `JWT_SECRET` y la clave del administrador, y vuelve a ejecutar `docker compose up -d --build`. Guía completa: [docs/AUTENTICACION.md](docs/AUTENTICACION.md).
 - Si quieres exponerlo en internet con un túnel de Cloudflare: [docs/TUNEL_CLOUDFLARE.md](docs/TUNEL_CLOUDFLARE.md) (enciende el login antes de compartir el enlace).

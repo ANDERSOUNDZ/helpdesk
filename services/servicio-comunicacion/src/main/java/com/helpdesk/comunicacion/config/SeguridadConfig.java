@@ -49,6 +49,8 @@ public class SeguridadConfig {
         http.authorizeHttpRequests(reglas -> reglas
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/comentarios/*").hasRole("ADMINISTRADOR")
+                        // Los eventos llegan por el bus; a mano solo los puede simular el administrador.
+                        .requestMatchers(HttpMethod.POST, "/eventos/**").hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(recurso -> recurso.jwt(jwt -> jwt
                         .decoder(decodificador(secreto))

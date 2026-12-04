@@ -149,7 +149,7 @@ class ComunicacionServiceTest {
         Notificacion n = service.alCambiarEstado(new TicketEstadoCambiado(7L, "EN_PROGRESO", 3L));
 
         assertEquals(3L, n.getUsuarioId());
-        assertEquals("Tu ticket #7 cambio a EN_PROGRESO", n.getMensaje());
+        assertEquals("Tu ticket #7 cambió a EN_PROGRESO", n.getMensaje());
         assertEquals(TipoNotificacion.TICKET_ESTADO, n.getTipo());
         assertFalse(n.isLeida());
         assertNotNull(n.getCreadaEn());
@@ -159,7 +159,7 @@ class ComunicacionServiceTest {
     void elEventoResueltoSoloCreaLaNotificacionDeEstado() {
         Notificacion n = service.alCambiarEstado(new TicketEstadoCambiado(7L, "RESUELTO", 3L));
 
-        assertEquals("Tu ticket #7 cambio a RESUELTO", n.getMensaje());
+        assertEquals("Tu ticket #7 cambió a RESUELTO", n.getMensaje());
         assertEquals(TipoNotificacion.TICKET_ESTADO, n.getTipo());
         verify(notificaciones).save(any(Notificacion.class));
     }

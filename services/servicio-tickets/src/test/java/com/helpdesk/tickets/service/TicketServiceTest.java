@@ -9,6 +9,7 @@ import com.helpdesk.tickets.dto.TicketFiltros;
 import com.helpdesk.tickets.evento.PublicadorEventos;
 import com.helpdesk.tickets.evento.TicketAsignadoEvent;
 import com.helpdesk.tickets.evento.TicketCreadoEvent;
+import com.helpdesk.tickets.evento.TicketEliminadoEvent;
 import com.helpdesk.tickets.evento.TicketEstadoCambiadoEvent;
 import com.helpdesk.tickets.evento.TicketSlaPorVencerEvent;
 import com.helpdesk.tickets.evento.TicketSlaVencidoEvent;
@@ -84,6 +85,11 @@ class TicketServiceTest {
 
         @Override
         public void publicar(TicketEstadoCambiadoEvent evento) {
+            eventosPublicados.add(evento);
+        }
+
+        @Override
+        public void publicar(TicketEliminadoEvent evento) {
             eventosPublicados.add(evento);
         }
 
@@ -274,6 +280,17 @@ class TicketServiceTest {
         conCategoria.setCategoriaId(99L);
 
         assertThrows(ResponseStatusException.class, () -> service.crear(conCategoria));
+    }
+
+    @Test
+    void eliminarPublicaElEventoConElEstadoQueTenia() {
+        Ticket creado = service.crear(ticket("Wifi caido", 3L));
+        eventosPublicados.clear();
+
+        service.eliminar(creado.getId());
+
+        TicketEliminadoEvent evento = (TicketEliminadoEvent) eventosPublicados.get(0);
+        assertEquals("ABIERTO", evento.estado());
     }
 
     @Test

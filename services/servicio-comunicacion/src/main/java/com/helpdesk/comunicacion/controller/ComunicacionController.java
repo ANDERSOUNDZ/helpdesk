@@ -1,5 +1,6 @@
 package com.helpdesk.comunicacion.controller;
 
+import com.helpdesk.comunicacion.config.AccesoComunicacion;
 import com.helpdesk.comunicacion.dto.ContadorNotificacionesResponse;
 import com.helpdesk.comunicacion.dto.CrearComentarioRequest;
 import com.helpdesk.comunicacion.dto.PaginaComentariosResponse;
@@ -31,12 +32,16 @@ public class ComunicacionController {
 
     private final ComunicacionService comunicacionService;
 
-    public ComunicacionController(ComunicacionService comunicacionService) {
+    private final AccesoComunicacion acceso;
+
+    public ComunicacionController(ComunicacionService comunicacionService, AccesoComunicacion acceso) {
         this.comunicacionService = comunicacionService;
+        this.acceso = acceso;
     }
 
     @GetMapping("/comentarios")
     public List<Comentario> obtenerComentarios(@RequestParam(required = false) Long ticketId) {
+        acceso.exigirLeerBitacora(ticketId);
         return comunicacionService.obtenerComentarios(ticketId);
     }
 
@@ -48,6 +53,7 @@ public class ComunicacionController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "creadoEn,desc") String sort) {
+        acceso.exigirLeerBitacora(ticketId);
         return PaginaComentariosResponse.desde(
                 comunicacionService.obtenerComentariosPaginados(
                         ticketId, ticketIds, q, construirPageable(page, size, sort)));
@@ -56,7 +62,7 @@ public class ComunicacionController {
     @PostMapping("/comentarios")
     public ResponseEntity<Comentario> crearComentario(@RequestBody CrearComentarioRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(comunicacionService.crearComentario(request));
+                .body(comunicacionService.crearComentario(acceso.firmar(request)));
     }
 
     @DeleteMapping("/comentarios/{id}")
@@ -71,23 +77,25 @@ public class ComunicacionController {
             @RequestParam(required = false) Boolean leida,
             @RequestParam(required = false) TipoNotificacion tipo,
             @RequestParam(required = false) Long ticketId) {
-        return comunicacionService.obtenerNotificaciones(usuarioId, leida, tipo, ticketId);
+        return comunicacionService.obtenerNotificaciones(acceso.usuarioDeAvisos(usuarioId), leida, tipo, ticketId);
     }
 
     @GetMapping("/notificaciones/contador")
     public ContadorNotificacionesResponse contadorNotificaciones(
             @RequestParam Long usuarioId) {
-        return comunicacionService.contadorNotificaciones(usuarioId);
+        return comunicacionService.contadorNotificaciones(acceso.usuarioDeAvisos(usuarioId));
     }
 
     @PutMapping("/notificaciones/leidas")
     public ResponseEntity<Void> marcarTodasLeidas(@RequestParam Long usuarioId) {
-        comunicacionService.marcarTodasLeidas(usuarioId);
+        comunicacionService.marcarTodasLeidas(acceso.usuarioDeAvisos(usuarioId));
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/notificaciones/{id}/leida")
     public Notificacion marcarNotificacionLeida(@PathVariable Long id) {
+        // Antes de tocar el aviso se comprueba que sea de quien lo pide.
+        acceso.usuarioDeAvisos(comunicacionService.obtenerNotificacion(id).getUsuarioId());
         return comunicacionService.marcarLeida(id);
     }
 

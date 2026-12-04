@@ -1,22 +1,27 @@
-<h2 mat-dialog-title>
-  Asignar Tecnico al Ticket #{{ data.ticket.id }}
-</h2>
+<div class="modal-cabecera">
+  <span class="sobre">Asignación de soporte</span>
+  <h2 mat-dialog-title class="titulo">{{ reasignando ? 'Reasignar' : 'Asignar' }} el ticket #{{ data.ticket.id }}</h2>
+</div>
 
 <mat-dialog-content>
-  <p class="ticket-titulo"><strong>Asunto:</strong> {{ data.ticket.titulo }}</p>
-  <p *ngIf="data.ticket.descripcion" class="ticket-desc"><strong>Detalles:</strong> {{ data.ticket.descripcion }}</p>
+  <div class="caja-dato">
+    <span class="tenue">Incidente seleccionado</span>
+    <div class="asunto">{{ data.ticket.titulo }}</div>
+    @if (partes.detalle) { <span class="sub">{{ partes.detalle }}</span> }
+    @if (partes.solicitante) { <span class="sub">Solicitante: {{ partes.solicitante }}@if (partes.departamento) { · {{ partes.departamento }}}</span> }
+  </div>
 
-  <mat-form-field appearance="outline" class="campo-full" style="margin-top: 12px; width: 100%;">
-    <mat-label>Selecciona el Tecnico Especialista</mat-label>
-    <mat-select [(ngModel)]="tecnicoIdSeleccionado" required>
-      <mat-option *ngFor="let tec of data.tecnicos" [value]="tec.id">
-        {{ tec.nombre }} (ID: {{ tec.id }} - {{ tec.rol }})
-      </mat-option>
+  <mat-form-field appearance="outline" class="ancho">
+    <mat-label>Técnico especialista</mat-label>
+    <mat-select [(ngModel)]="tecnicoIdSeleccionado" placeholder="Elige quién lo atiende">
+      @for (tec of data.tecnicos; track tec.id) {
+        <mat-option [value]="tec.id" [disabled]="tec.id === data.ticket.tecnicoId">{{ tec.nombre }} · {{ tec.id === data.ticket.tecnicoId ? 'actual' : etiquetaRol(tec.rol) }}</mat-option>
+      }
     </mat-select>
   </mat-form-field>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-button (click)="cancelar()">Cancelar</button>
-  <button mat-flat-button color="primary" [disabled]="!tecnicoIdSeleccionado" (click)="confirmar()">Confirmar Asignacion</button>
+  <button mat-flat-button class="btn-secundario" (click)="cancelar()">Cancelar</button>
+  <button mat-flat-button [disabled]="!tecnicoIdSeleccionado" (click)="confirmar()">{{ reasignando ? 'Reasignar' : 'Confirmar asignación' }}</button>
 </mat-dialog-actions>

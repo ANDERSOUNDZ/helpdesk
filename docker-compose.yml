@@ -13,6 +13,13 @@ x-auth-env: &auth-env
   AUTH_ENABLED: ${AUTH_ENABLED:-false}
   JWT_SECRET: ${JWT_SECRET:-}
 
+# Eventos entre servicios (Fase 2): tickets publica en RabbitMQ; comunicacion y estadisticas escuchan.
+x-eventos-env: &eventos-env
+  RABBITMQ_HOST: rabbitmq
+  RABBITMQ_USUARIO: helpdesk
+  RABBITMQ_CLAVE: helpdesk
+  RABBIT_SALUD: "true"
+
 x-infra-deps: &infra-deps
   eureka-server:
     condition: service_healthy
@@ -27,7 +34,7 @@ services:
       POSTGRES_PASSWORD: postgres
     command: ["postgres", "-c", "shared_buffers=48MB", "-c", "max_connections=40"]
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5442:5432"
     volumes:
       - datos:/var/lib/postgresql/data
       - ./docker/postgres:/docker-entrypoint-initdb.d:ro
@@ -37,6 +44,20 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Bus de eventos. Solo se usa dentro de la red de Docker: no publica puertos en el equipo.
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: helpdesk
+      RABBITMQ_DEFAULT_PASS: helpdesk
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    mem_limit: 320m
 
   eureka-server:
     build: ./services/eureka-server
@@ -60,6 +81,27 @@ services:
       timeout: 3s
       retries: 20
 
+  # Puerta de entrada unica: el frontend solo habla con el 8000; los destinos se buscan en Eureka.
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8000/actuator/health | grep -q UP"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    environment:
+      EUREKA_URL: http://eureka-server:8081/eureka/
+      EUREKA_INSTANCE_PREFER_IP_ADDRESS: "true"
+      # Corta las sesiones de usuarios dados de baja.
+      IDENTIDAD_URL: http://servicio-identidad:8083
+    depends_on:
+      eureka-server:
+        condition: service_healthy
+    mem_limit: 320m
+
   servicio-tickets:
     build: ./services/servicio-tickets
     ports:
@@ -71,15 +113,20 @@ services:
       retries: 12
       start_period: 40s
     environment:
-      <<: [*infra-env, *auth-env]
+      <<: [*infra-env, *auth-env, *eventos-env]
+      EVENTOS_PUBLICADOR: rabbit
       DB_URL: jdbc:postgresql://db:5432/tickets_db
       DB_USUARIO: tickets
       DB_CLAVE: tickets
+      # Al asignar comprueba que el destinatario sea tecnico.
+      IDENTIDAD_URL: http://servicio-identidad:8083
     depends_on:
       <<: *infra-deps
+      rabbitmq:
+        condition: service_healthy
       db:
         condition: service_healthy
-    mem_limit: 320m
+    mem_limit: 384m
 
   servicio-identidad:
     build: ./services/servicio-identidad
@@ -116,15 +163,20 @@ services:
       retries: 12
       start_period: 40s
     environment:
-      <<: [*infra-env, *auth-env]
+      <<: [*infra-env, *auth-env, *eventos-env]
+      EVENTOS_CONSUMIDOR: rabbit
       DB_URL: jdbc:postgresql://db:5432/comunicacion_db
       DB_USUARIO: comunicacion
       DB_CLAVE: comunicacion
+      # Permisos de la bitacora: pregunta de quien es cada ticket.
+      TICKETS_URL: http://servicio-tickets:8080
     depends_on:
       <<: *infra-deps
+      rabbitmq:
+        condition: service_healthy
       db:
         condition: service_healthy
-    mem_limit: 320m
+    mem_limit: 384m
 
   servicio-estadisticas:
     build: ./services/servicio-estadisticas
@@ -137,15 +189,18 @@ services:
       retries: 12
       start_period: 40s
     environment:
-      <<: [*infra-env, *auth-env]
+      <<: [*infra-env, *auth-env, *eventos-env]
+      EVENTOS_CONSUMIDOR: rabbit
       DB_URL: jdbc:postgresql://db:5432/estadisticas_db
       DB_USUARIO: estadisticas
       DB_CLAVE: estadisticas
     depends_on:
       <<: *infra-deps
+      rabbitmq:
+        condition: service_healthy
       db:
         condition: service_healthy
-    mem_limit: 320m
+    mem_limit: 384m
 
   pgadmin:
     image: dpage/pgadmin4:latest

@@ -1,57 +1,42 @@
 @if (auth.cargando()) {
-  <p class="cargando-inicial">Cargando...</p>
+  <app-cargando texto="Conectando con el servidor..." [diametro]="56"></app-cargando>
 } @else if (auth.requiereLogin() && !auth.logueado()) {
-  <app-login></app-login>
+  <app-portada></app-portada>
 } @else {
-  <!-- BARRA SUPERIOR (SPA MATERIAL DESIGN) -->
-  <mat-toolbar color="primary" class="barra-navegacion">
-    <div class="logo-area">
-      <span class="titulo-app">HelpDesk TI — Mesa de Ayuda Distribuida</span>
+  <header class="barra">
+    <div class="barra-interior">
+      <app-marca></app-marca>
+
+      <nav class="menu" aria-label="Secciones">
+        @for (v of vistas(); track v.id) {
+          <button type="button" [class.activa]="actual() === v.id" [attr.aria-current]="actual() === v.id ? 'page' : null" (click)="abrir(v.id)">{{ v.nombre }}</button>
+        }
+      </nav>
+
+      @if (auth.logueado()) {
+        <div class="sesion">
+          <span class="datos-sesion">
+            <span class="usuario-sesion">{{ auth.usuario()?.nombre }}</span>
+            <span class="rol-sesion">{{ etiquetaRol(auth.usuario()?.rol) }}</span>
+          </span>
+          <button mat-flat-button class="btn-secundario" (click)="salir()">Cerrar sesión</button>
+        </div>
+      }
     </div>
-    <span class="spacer"></span>
-    @if (auth.logueado()) {
-      <span class="usuario-sesion">{{ auth.usuario()?.nombre }}</span>
-      <span class="rol-sesion">{{ auth.usuario()?.rol }}</span>
-      <button mat-stroked-button class="boton-salir" (click)="auth.cerrarSesion()">Salir</button>
-    }
-  </mat-toolbar>
+  </header>
 
-  <!-- PESTAÑAS: VISTAS INDEPENDIENTES Y LIMPIAS (segun el rol de quien inicio sesion) -->
-  <mat-tab-group mat-stretch-tabs="false" mat-align-tabs="start" class="contenedor-pestanas">
+  <main class="contenido">
+      <!-- Solo se crea la pantalla visible: al entrar trae datos frescos y no consulta en segundo plano -->
+      <section>
+        @switch (actual()) {
+          @case ('metricas') { <app-dashboard></app-dashboard> }
+          @case ('reportes') { <app-dashboard seccion="reportes"></app-dashboard> }
+          @case ('tickets') { <app-tickets></app-tickets> }
+          @case ('comunicacion') { <app-comunicacion></app-comunicacion> }
+          @case ('usuarios') { <app-identidad></app-identidad> }
+        }
+      </section>
+  </main>
 
-    <!-- 1. SERVICIO ESTADÍSTICAS (:8082): solo administradores -->
-    @if (auth.puede('ADMINISTRADOR')) {
-      <mat-tab label="servicio-estadisticas (:8082) — Miguel Chanchay">
-        <div class="vista-contenedor">
-          <app-dashboard></app-dashboard>
-        </div>
-      </mat-tab>
-    }
-
-    <!-- 2. SERVICIO TICKETS (:8080) -->
-    <mat-tab label="servicio-tickets (:8080) — Ariel Guerrero">
-      <div class="vista-contenedor">
-        <app-tickets></app-tickets>
-      </div>
-    </mat-tab>
-
-    <!-- 3. SERVICIO COMUNICACIÓN (:8084): tecnicos y administradores (ellos envian las respuestas) -->
-    @if (auth.puede('TECNICO', 'ADMINISTRADOR')) {
-      <mat-tab label="servicio-comunicacion (:8084) — Gabriel Ponce">
-        <div class="vista-contenedor">
-          <app-comunicacion></app-comunicacion>
-        </div>
-      </mat-tab>
-    }
-
-    <!-- 4. SERVICIO IDENTIDAD (:8083): solo administradores -->
-    @if (auth.puede('ADMINISTRADOR')) {
-      <mat-tab label="servicio-identidad (:8083) — Anthony Orozco">
-        <div class="vista-contenedor">
-          <app-identidad></app-identidad>
-        </div>
-      </mat-tab>
-    }
-
-  </mat-tab-group>
+  <app-creditos></app-creditos>
 }

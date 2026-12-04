@@ -1,15 +1,5 @@
-.contenido-modal {
-  min-width: 420px;
-  max-width: 540px;
-  padding-top: 8px;
-}
-
-.formulario-modal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  .campo-full {
-    width: 100%;
-  }
-}
+.titulo { padding: 0; margin: 4px 0 0; }
+.titulo::before { display: none; }
+.formulario { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; padding-top: 6px; }
+.completo { grid-column: 1 / -1; }
+@media (max-width: 500px) { .formulario { grid-template-columns: 1fr; } }

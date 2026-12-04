@@ -1,0 +1,44 @@
+@if (acceso()) {
+  <app-portada-acceso (volver)="volver()"></app-portada-acceso>
+} @else {
+<div class="portada">
+  <header>
+    <div class="barra-portada">
+      <app-marca></app-marca>
+      <nav aria-label="Secciones de la portada">
+        @for (s of secciones; track s.id) {
+          <button type="button" (click)="ver(s.id)">{{ s.nombre }}</button>
+        }
+      </nav>
+      <button mat-flat-button type="button" class="acceso-barra" (click)="irAlAcceso()">Iniciar sesión</button>
+    </div>
+  </header>
+
+  <app-portada-heroe></app-portada-heroe>
+  <app-portada-producto></app-portada-producto>
+  <app-portada-detalle></app-portada-detalle>
+
+  <footer class="contenedor">
+    <div class="pie">
+      <app-marca></app-marca>
+      <div>
+        <span class="rotulo">Sistema</span>
+        @for (s of secciones; track s.id) {
+          <button type="button" (click)="ver(s.id)">{{ s.nombre }}</button>
+        }
+      </div>
+      <div>
+        <span class="rotulo">Perfiles</span>
+        @for (p of perfiles; track p.nombre) {
+          <button type="button" (click)="ver('perfiles')">{{ p.nombre }}</button>
+        }
+      </div>
+      <div>
+        <span class="rotulo">Acceso</span>
+        <button type="button" (click)="irAlAcceso()">Iniciar sesión</button>
+      </div>
+    </div>
+    <div class="derechos"><span>© 2026 HelpDesk TI</span><span>Dirección de Tecnología de la Información</span></div>
+  </footer>
+</div>
+}

@@ -106,13 +106,15 @@ class SeguridadConfigTest {
     }
 
     @Test
-    void cualquierUsuarioAutenticadoPuedeEnviarElEventoDeCambioDeEstado() throws Exception {
+    void soloElAdministradorPuedeSimularElEventoDeCambioDeEstado() throws Exception {
         preparar();
 
-        for (String rol : List.of("SOLICITANTE", "TECNICO", "ADMINISTRADOR")) {
+        for (String rol : List.of("SOLICITANTE", "TECNICO")) {
             mvc.perform(post("/eventos/ticket-estado").with(como(rol)).contentType(MediaType.APPLICATION_JSON).content(EVENTO))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isForbidden());
         }
+        mvc.perform(post("/eventos/ticket-estado").with(como("ADMINISTRADOR")).contentType(MediaType.APPLICATION_JSON)
+                .content(EVENTO)).andExpect(status().isOk());
     }
 
     @Test

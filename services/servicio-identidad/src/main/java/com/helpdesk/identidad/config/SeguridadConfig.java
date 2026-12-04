@@ -1,12 +1,17 @@
 package com.helpdesk.identidad.config;
 
+import com.helpdesk.identidad.repository.UsuarioRepository;
 import com.helpdesk.identidad.service.JwtService;
 
 import java.nio.charset.StandardCharsets;
 
 import javax.crypto.spec.SecretKeySpec;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -36,7 +41,8 @@ public class SeguridadConfig {
     @Bean
     public SecurityFilterChain cadenaDeSeguridad(HttpSecurity http,
                                                  @Value("${app.auth.enabled:false}") boolean activa,
-                                                 @Value("${app.jwt.secret:}") String secreto) throws Exception {
+                                                 @Value("${app.jwt.secret:}") String secreto,
+                                                 ObjectProvider<UsuarioRepository> usuarios) throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
@@ -55,21 +61,26 @@ public class SeguridadConfig {
         http.authorizeHttpRequests(reglas -> reglas
                         .requestMatchers(HttpMethod.POST, "/auth/login").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        // Sin esto un pedido mal formado sin token respondia 401 en vez de su error real.
+                        .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.GET, "/usuarios", "/usuarios/*").authenticated()
                         .requestMatchers("/usuarios", "/usuarios/**").hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(recurso -> recurso.jwt(jwt -> jwt
-                        .decoder(decodificador(secreto))
+                        .decoder(decodificador(secreto, usuarios.getIfAvailable()))
                         .jwtAuthenticationConverter(convertidor())));
         return http.build();
     }
 
-    private JwtDecoder decodificador(String secreto) {
+    private JwtDecoder decodificador(String secreto, UsuarioRepository usuarios) {
         NimbusJwtDecoder decodificador = NimbusJwtDecoder
                 .withSecretKey(new SecretKeySpec(secreto.getBytes(StandardCharsets.UTF_8), "HmacSHA256"))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decodificador.setJwtValidator(JwtValidators.createDefaultWithIssuer(JwtService.EMISOR));
+        OAuth2TokenValidator<Jwt> basico = JwtValidators.createDefaultWithIssuer(JwtService.EMISOR);
+        decodificador.setJwtValidator(usuarios == null
+                ? basico
+                : new DelegatingOAuth2TokenValidator<>(basico, new VigenciaUsuario(usuarios)));
         return decodificador;
     }
 

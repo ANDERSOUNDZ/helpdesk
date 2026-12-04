@@ -1,6 +1,6 @@
 ﻿# HelpDesk: Plataforma Distribuida de Mesa de Ayuda de TI
 
-Plataforma de **gestión de incidentes y requerimientos tecnológicos** construida como **microservicios distribuidos e independientes** con Spring Boot 4 y PostgreSQL. Incluye **login con roles (JWT)**, descubrimiento de servicios (Eureka), configuración centralizada y un **frontend Angular**; los eventos entre servicios y el API Gateway siguen pendientes.
+Plataforma de **gestión de incidentes y requerimientos tecnológicos** construida como **microservicios distribuidos e independientes** con Spring Boot 4 y PostgreSQL. Incluye **login con roles (JWT)**, descubrimiento de servicios (Eureka), configuración centralizada, un **frontend Angular**, un **API Gateway** en el puerto `8000` y **eventos automáticos con RabbitMQ**.
 
 >  **DOCUMENTO MAESTRO PARA DESARROLLADORES:**  
 > Consulta la [**Guía Maestra y Reglas Inmutables (ORQUESTADOR_MAESTRO.md)**](ORQUESTADOR_MAESTRO.md) antes de escribir código para conocer las reglas que evitan que los microservicios colapsen entre sí.
@@ -35,7 +35,7 @@ flowchart TD
 | **Ariel Martín Guerrero Sandoval** | **`servicio-tickets`** | **Corazón del incidente:** Genera folios de tickets, máquina de estados (`ABIERTO`  `EN_PROGRESO`  `RESUELTO`) y asignación de técnicos. | App: `8080`<br>BD: `5433`<br>pgAdmin: `5050` |
 | **Gabriel Emilio Ponce Salazar** | **`servicio-comunicacion`** | **Canal de soporte:** Registro de notas y comentarios sobre tickets, y notificaciones automáticas al usuario. | App: `8084`<br>BD: `5435`<br>pgAdmin: `5054` |
 | **Miguel Anderson Chanchay** | **`servicio-estadisticas`** + infraestructura | **Auditoría y KPIs:** Métricas de tickets abiertos, en progreso y resueltos para el tablero gerencial. Dueño del repositorio y de la infraestructura (`eureka-server`, `config-server`). | App: `8082`<br>BD: `5436`<br>pgAdmin: `5052`<br>Eureka: `8081`<br>Config: `8888` |
-| **Dylan Miguel Vargas Onofa** | **Frontend Web + API Gateway** | **Experiencia de Usuario y Enrutamiento:** Aplicación SPA en Angular (login y pestañas según el rol, `:4200`) y, pendiente, la puerta de enlace unificada (`:8000`). | SPA: `4200`<br>Gateway (pendiente): `8000` |
+| **Dylan Miguel Vargas Onofa** | **Frontend Web + API Gateway** | **Experiencia de Usuario y Enrutamiento:** Aplicación SPA en Angular (login y pestañas según el rol, `:4200`) y la puerta de enlace unificada (`:8000`). | SPA: `4200`<br>Gateway: `8000` |
 | **Anthony Marcel Orozco Junia** | **`servicio-identidad`** | **Control de Identidad:** Login (JWT) y catálogo de usuarios con roles `SOLICITANTE`, `TECNICO` y `ADMINISTRADOR`. | App: `8083`<br>BD: `5434`<br>pgAdmin: `5053` |
 
 ---
@@ -48,9 +48,9 @@ Este roadmap describe el orden cronológico de los procesos: los completados, lo
 flowchart LR
     F0["Fase 0\nFundación\n(Git, ramas, reglas)"]:::completed
     F1["Fase 1\nMicroservicios base\n(4 servicios + PostgreSQL)"]:::completed
-    F2["Fase 2\nEventos entre servicios\n(Broker)"]:::planned
+    F2["Fase 2\nEventos entre servicios\n(RabbitMQ)"]:::completed
     F3["Fase 3\nInfraestructura común\n(Eureka, Config, salud)"]:::partial
-    F4["Fase 4\nGateway y seguridad\n(JWT hecho, gateway :8000 pendiente)"]:::partial
+    F4["Fase 4\nGateway y seguridad\n(Gateway :8000 y JWT)"]:::completed
     F5["Fase 5\nFrontend Angular\n(:4200, login y roles)"]:::completed
 
     F0 --> F1
@@ -69,11 +69,11 @@ flowchart LR
 | Fase | Proceso / Hito | Estado | Qué está levantado / Qué falta |
 | :---: | :--- | :---: | :--- |
 | **0** | **Fundación del Repositorio** |  **Completado** | Estructura en un solo repo Git, convenciones, plantillas de PR, workflow de cherry-pick. |
-| **1** | **Microservicios independientes** | Completado | **4 microservicios** con Spring Boot y Spring Data JPA: `servicio-tickets` (8080), `servicio-identidad` (8083), `servicio-comunicacion` (8084) y `servicio-estadisticas` (8082).<br>• **Persistencia:** una base PostgreSQL por servicio (5433-5436) y una conjunta (5432).<br>• **Pruebas:** unitarias y de seguridad en cada servicio; Maven Wrapper incluido. |
-| **2** | **Eventos entre servicios** | Pendiente | Bus de eventos / broker que interconecte a los 4 servicios sin llamadas HTTP bloqueantes. Hoy el aviso de cambio de estado se envía a mano (ver [ORQUESTADOR_MAESTRO.md](ORQUESTADOR_MAESTRO.md)). |
+| **1** | **Microservicios independientes** | Completado | **4 microservicios** con Spring Boot y Spring Data JPA: `servicio-tickets` (8080), `servicio-identidad` (8083), `servicio-comunicacion` (8084) y `servicio-estadisticas` (8082).<br>• **Persistencia:** una base PostgreSQL por servicio (5433-5436) y una conjunta (5442 en tu PC; dentro de Docker sigue siendo 5432).<br>• **Pruebas:** unitarias y de seguridad en cada servicio; Maven Wrapper incluido. |
+| **2** | **Eventos entre servicios** | Completado | `servicio-tickets` publica en **RabbitMQ**; comunicación crea los avisos y estadísticas actualiza los contadores. Activo al levantar todo desde la raíz. |
 | **3** | **Infraestructura común** | Parcial | **Hecho:** Eureka (`:8081`), Config Server (`:8888`) y `GET /actuator/health` con *healthchecks* en Docker. **Falta:** migraciones con Flyway. Ver [Infraestructura](#infraestructura-eureka-y-config-server). |
-| **4** | **Gateway y seguridad** | Parcial | **Hecho:** login con JWT, roles `SOLICITANTE` / `TECNICO` / `ADMINISTRADOR` y permisos en los 4 servicios (apagado por defecto). **Falta:** API Gateway en el puerto `8000` y que cada usuario vea solo *sus* tickets. Ver [docs/AUTENTICACION.md](docs/AUTENTICACION.md). |
-| **5** | **Frontend SPA** | Completado | Aplicación **Angular 22 + Material** en `:4200`: pantalla de login, pestañas y botones según el rol, y las 4 vistas (estadísticas, tickets, comunicación e identidad). |
+| **4** | **Gateway y seguridad** | Completado | API Gateway en el puerto `8000`, login con JWT, roles `SOLICITANTE` / `TECNICO` / `ADMINISTRADOR`, cada solicitante ve solo sus tickets y se cortan las sesiones de usuarios dados de baja (login apagado por defecto). Ver [docs/AUTENTICACION.md](docs/AUTENTICACION.md). |
+| **5** | **Frontend SPA** | Completado | Aplicación **Angular 22 + Material** en `:4200`: portada pública, acceso, y las vistas de métricas, reportes, tickets, comunicación y usuarios según el rol. |
 
 ---
 
@@ -199,8 +199,8 @@ El agente debe contar, con sus propias palabras y usando los datos reales del pa
    respeta el contrato (puertos, rutas y el aviso de cambio de estado). El cherry-pick (workflow de GitHub
    Actions) se usa solo para copiar un commit suelto. Detalle en [Flujo de trabajo del equipo](#flujo-de-trabajo-del-equipo)
    y [CONTRIBUTING.md](CONTRIBUTING.md).
-8. **Limites actuales, sin adornos:** los servicios todavia **no se llaman entre si** (el aviso de cambio de
-   estado se envia a mano), el login con roles viene **apagado por defecto** (ver [docs/AUTENTICACION.md](docs/AUTENTICACION.md)) y las claves son de desarrollo.
+8. **Limites actuales, sin adornos:** los eventos automaticos (RabbitMQ) solo funcionan al levantar todo desde la raiz; con un servicio suelto el aviso de cambio de
+   estado se envia a mano. El login con roles viene **apagado por defecto** (ver [docs/AUTENTICACION.md](docs/AUTENTICACION.md)) y las claves son de desarrollo.
 
 ### Paso 7: apagar
 
@@ -246,7 +246,8 @@ Para trabajar con **todos los servicios juntos** o con solo la base, mira [Levan
 | Capa | Tecnologia | Notas |
 |---|---|---|
 | Lenguaje | Java 21 | Compila para Java 21; funciona igual con un JDK local 21 o 25 |
-| Framework | Spring Boot 4.1 + Spring Cloud 2025.1 | Eureka (descubrimiento) y Config Server |
+| Framework | Spring Boot 4.1 + Spring Cloud 2025.1 | Gateway, Eureka (descubrimiento) y Config Server |
+| Mensajeria | RabbitMQ 4 | Eventos entre servicios (`docker-compose.yml` de la raiz) |
 | Seguridad | Spring Security + JWT (HS256) | Roles `SOLICITANTE`, `TECNICO`, `ADMINISTRADOR`; apagada por defecto |
 | Frontend | Angular 22 + Material | SPA en el puerto 4200 con login y pestañas por rol |
 | Build | Maven (multi-modulo) | POM padre en la raiz *(planificado)* |
@@ -263,7 +264,7 @@ coordinacion del equipo.
 ```
         Navegador: frontend Angular :4200 (login con roles)
                          |
-       proxy de desarrollo hoy  /  API Gateway :8000 (pendiente)
+              API Gateway :8000 (rutas /api/...)
                          |
         +-------------+--+-----------+--------------+
         v             v              v              v
@@ -277,7 +278,8 @@ coordinacion del equipo.
    tickets_db   identidad_db   estadisticas_db   comunicacion_db
 
    Eureka :8081 (registro de servicios)      Config Server :8888 (configuracion)
-   identidad emite el token (JWT); los demas servicios lo validan solos, sin llamarla
+   identidad emite el token (JWT); los demas servicios lo validan
+   tickets publica eventos en RabbitMQ; comunicacion y estadisticas los escuchan
 ```
 
 ### Servicios
@@ -295,8 +297,8 @@ Quien es dueno de que dato (para no pisarse):
 
 - **tickets** guarda el `id` del usuario, nunca una copia de sus datos.
 - **comunicacion** guarda cada comentario con el `ticketId`; no toca la tabla de tickets.
-- **estadisticas** no lee la base de datos de otro servicio: recibe el aviso de cambio de estado (hoy enviado a
-  mano) y guarda sus propios contadores en su base.
+- **estadisticas** no lee la base de datos de otro servicio: recibe el evento de cambio de estado y guarda sus
+  propios contadores en su base.
 - **identidad** es el unico que conoce credenciales y roles.
 
 ### Infraestructura (Eureka y Config Server)
@@ -313,8 +315,8 @@ logica de negocio). Viven junto a los servicios, en `services/`.
   `CONFIG_ENABLED` en `false`), asi que quien levanta su servicio solo (opciones 1 y 2) no necesita nada mas.
   El `docker-compose.yml` de la raiz los enciende y levanta ambos servidores (opcion 3).
 - El puerto `8080` del ejemplo es de `servicio-tickets`, por eso el Config Server usa el `8888`.
-- **No cambian las reglas del contrato:** los servicios siguen refiriendose solo por id y no se llaman entre si
-  por HTTP; Eureka sirve para que un gateway los encuentre, no para que se hablen.
+- **Contrato:** los servicios se refieren solo por id. Eureka permite que el gateway los encuentre y las pocas
+  consultas entre ellos usan la URL configurada.
 - **El repositorio es publico: nada de contrasenas ni claves en `config-repo/`.** Los secretos van por variables de entorno.
 - Si un servicio tiene su propio `src/test/resources/application.properties` (hoy solo `servicio-tickets`), ese archivo
   reemplaza al principal en las pruebas: debe llevar `eureka.client.enabled=false` y `spring.cloud.config.enabled=false`.
@@ -339,8 +341,8 @@ Estados del ticket: `ABIERTO` -> `EN_PROGRESO` (al asignarlo) -> `RESUELTO`.
 2. **Cada servicio tiene su propia clase** para lo que lee de otro. Nada de librerias de dominio compartidas.
 3. **Los estados viajan como texto** (`"RESUELTO"`). Quien lee ignora lo que no conoce, asi agregar un
    estado no rompe a los demas.
-4. **El camino principal no llama a otros servicios.** Crear un ticket o un comentario solo usa la base
-   de datos propia: si otro servicio cae, este sigue trabajando.
+4. **Pocas llamadas entre servicios.** Tickets consulta a identidad antes de asignar y comunicacion consulta a
+   tickets antes de guardar una nota; el resto viaja como evento.
 5. **Errores en formato `ProblemDetail`** (404, 400, 409) en todos los servicios.
 
 **Evento oficial:** cuando un ticket cambia de estado, servicio-tickets lo anuncia con este formato.
@@ -352,16 +354,15 @@ Estados del ticket: `ABIERTO` -> `EN_PROGRESO` (al asignarlo) -> `RESUELTO`.
 
 `servicio-comunicacion` lo usa para avisar al solicitante y `servicio-estadisticas` para sus contadores;
 cada uno lo lee con su propia clase `TicketEstadoCambiado` y lo recibe en `POST /eventos/ticket-estado`.
-**`servicio-tickets` todavia no lo envia solo**: por ahora lo simulas tu desde Postman (ver
-[Probar con Postman](#probar-con-postman)). Falta decidir como se envia de verdad (broker o llamada HTTP
-con tiempo limite).
+**`servicio-tickets` lo envia solo por RabbitMQ** al levantar todo desde la raiz; con un servicio suelto puedes
+simularlo desde Postman (ver [Probar con Postman](#probar-con-postman)).
 
 Principios:
 
 1. **Un servicio por contexto de negocio** (tickets, identidad, estadisticas, comunicacion).
 2. **Base de datos propia por servicio.** Nadie lee la tabla de otro servicio; se pide por API.
 3. **Sin codigo de dominio compartido.** Compartirlo acopla los servicios y obliga a desplegarlos juntos.
-4. **Sin gateway por ahora.** Se agregara cuando haya mas de un servicio expuesto; la estructura ya le deja sitio.
+4. **Una sola entrada.** El navegador habla con el API Gateway, que reparte los pedidos.
 
 ## Arquitectura de cada servicio
 
@@ -381,8 +382,7 @@ com.helpdesk.tickets
 - **`repository/`:** una interfaz vacia que extiende `JpaRepository`; Spring genera el acceso a la base.
 - **`service/`:** la logica. Valida lo basico y responde 400 / 404 / 409 con el motivo del error.
 - **`controller/`:** los endpoints. No tiene logica, solo traduce HTTP al servicio.
-- **Entre servicios:** referencias solo por id y ninguna llamada a otro servicio al crear algo, para que si
-  uno cae los demas sigan trabajando.
+- **Entre servicios:** referencias solo por id; los cambios se avisan con eventos.
 
 **Por que tan simple:** el objetivo ahora es que todo el equipo pueda levantar el servicio y probarlo con
 Postman. Cuando un servicio crezca (reglas de negocio, muchos endpoints) se separa en capas,
@@ -410,7 +410,7 @@ helpdesk/
 ├─ docker/postgres/               Script que crea las 4 bases y sus usuarios
 ├─ docs/                          Guias: autenticacion, flujo, reglas de alcance, E2E, tunel, Postman
 ├─ frontend/                      Aplicacion Angular (puerto 4200)
-├─ gateway/                       API Gateway (pendiente, puerto 8000)
+├─ gateway/                       API Gateway (puerto 8000)
 └─ services/                      Un subdirectorio por microservicio (cada uno independiente)
    ├─ servicio-tickets/           App en el puerto 8080
    ├─ servicio-identidad/         App en el puerto 8083
@@ -502,7 +502,7 @@ Desde la raiz del repositorio. Usa **una sola instancia de PostgreSQL con 4 base
 con su usuario, y ninguno puede entrar a la base de otro), lo que gasta menos que 4 instancias:
 
 ```bash
-docker compose up -d --build                                  # los 4 servicios + Eureka + Config Server + PostgreSQL
+docker compose up -d --build                                  # todo: servicios, gateway, Eureka, Config, RabbitMQ y PostgreSQL
 docker compose up -d servicio-tickets servicio-comunicacion   # solo algunos (y la base, Eureka y Config Server)
 docker compose down                                           # apagar (los datos se conservan)
 docker compose down -v                                        # apagar y BORRAR los datos
@@ -540,8 +540,8 @@ cuando termines; en Windows/macOS limita la memoria de Docker Desktop (Ajustes >
   README. Mientras cada uno lo respete, las piezas encajan.
 - Para **integrar**: `git pull origin dev` y opcion 3 en una maquina, y se recorre el guion de la seccion
   siguiente. Conviene hacerlo al final de cada semana.
-- **Estado actual:** los servicios todavia no se llaman entre si; el aviso de cambio de estado se envia a mano
-  con Postman *(Fase 2: eventos reales entre servicios, pendiente)*. El login con roles viene apagado por defecto.
+- **Estado actual:** al levantar todo desde la raiz los eventos viajan solos por RabbitMQ. El login con roles viene
+  apagado por defecto.
 
 ## Probar con Postman
 
@@ -589,8 +589,8 @@ Cuerpos JSON de ejemplo (en Postman: *Body > raw > JSON*):
 { "ticketId": 1, "estadoAnterior": "EN_PROGRESO", "estadoNuevo": "RESUELTO", "solicitanteId": 3 }
 ```
 
-Para ver la comunicacion entre servicios: crea un ticket, asignalo y resuelvelo en tickets; luego envia el
-mismo evento a comunicacion (aparece un aviso para el solicitante) y a estadisticas (cambia el resumen).
+Con todo levantado desde la raiz, los avisos y contadores se actualizan solos al crear, asignar o resolver un
+ticket. Con servicios sueltos, envia el mismo evento a comunicacion y a estadisticas.
 
 ## Datos y comunicacion entre servicios
 
@@ -601,8 +601,7 @@ mismo evento a comunicacion (aparece un aviso para el solicitante) y a estadisti
   test de arranque.
 - **Referencias entre servicios:** solo por id (`solicitanteId`, `ticketId`...), sin llave foranea, porque la
   tabla referenciada esta en la base de otro servicio.
-- **Comunicacion:** hoy no hay llamadas entre servicios: el aviso de cambio de estado se envia a mano. Cuando haga falta desacoplar (por ejemplo,
-  notificar al crear un ticket), se agregara mensajeria por eventos (Fase 2).
+- **Comunicacion:** eventos por RabbitMQ y consultas puntuales por HTTP.
 - **Salud:** cada servicio expone `GET /actuator/health` (solo ese endpoint, sin detalles). `docker-compose.yml`
   lo usa como *healthcheck* y Eureka lo usa para reflejar la salud real (`docker compose ps` muestra `healthy`).
 
@@ -654,7 +653,7 @@ Todo el detalle, los comandos y las reglas estan en [CONTRIBUTING.md](CONTRIBUTI
 
 - [x] **Fase 0: Fundación:** repositorio, monorepo, convenciones de Git, cherry-pick, reglas de alcance con guardia automático y protección de ramas.
 - [x] **Fase 1: Microservicios base:** cuatro microservicios (`tickets`, `identidad`, `comunicacion`, `estadisticas`) con capas simples, PostgreSQL independiente por servicio y conjunto, y Maven Wrappers integrados.
-- [ ] **Fase 2: Orquestación & Sincronización Global:** bus de eventos / broker asíncrono para interconectar los 4 microservicios sin bloqueos ni caídas en cascada (ver [ORQUESTADOR_MAESTRO.md](ORQUESTADOR_MAESTRO.md)).
+- [x] **Fase 2: Eventos entre servicios:** RabbitMQ entre tickets, comunicación y estadísticas.
 - [ ] **Fase 3: Infraestructura común** *(parcial)*: [x] Eureka y Config Server, [x] `GET /actuator/health` y *healthchecks*, [ ] migraciones con Flyway.
-- [ ] **Fase 4: API Gateway y Seguridad** *(parcial)*: [x] login con JWT y roles `SOLICITANTE` / `TECNICO` / `ADMINISTRADOR` ([docs/AUTENTICACION.md](docs/AUTENTICACION.md)), [ ] API Gateway en el puerto `8000`, [ ] que cada usuario vea solo *sus* tickets.
-- [x] **Fase 5: Frontend SPA:** aplicación Angular 22 + Material en `:4200` con login, pestañas y botones según el rol, y las vistas de estadísticas, tickets, comunicación e identidad.
+- [x] **Fase 4: API Gateway y Seguridad:** gateway en el puerto `8000`, login con JWT y roles ([docs/AUTENTICACION.md](docs/AUTENTICACION.md)) y cada solicitante ve solo sus tickets.
+- [x] **Fase 5: Frontend SPA:** aplicación Angular 22 + Material en `:4200` con portada, acceso, métricas, reportes, tickets, comunicación y usuarios.

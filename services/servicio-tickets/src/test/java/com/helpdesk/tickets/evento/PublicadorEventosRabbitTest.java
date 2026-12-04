@@ -44,6 +44,27 @@ class PublicadorEventosRabbitTest {
     }
 
     @Test
+    void publicaElTicketEliminadoConSuRoutingKey() {
+        TicketEliminadoEvent evento = new TicketEliminadoEvent(1L, "ABIERTO", 3L, Instant.now());
+
+        publicador.publicar(evento);
+
+        verify(rabbitTemplate).convertAndSend("helpdesk.eventos", "ticket.eliminado", evento);
+    }
+
+    @Test
+    void losEventosSeConviertenAJson() {
+        var conversor = new EventosRabbitConfig().conversorDeEventos();
+
+        var mensaje = conversor.toMessage(
+                new TicketCreadoEvent(1L, "Wifi caido", "ALTA", "ABIERTO", 3L, Instant.now()),
+                new org.springframework.amqp.core.MessageProperties());
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                new String(mensaje.getBody(), java.nio.charset.StandardCharsets.UTF_8).contains("\"ticketId\":1"));
+    }
+
+    @Test
     void publicaElRecordatorioPorVencerConSuRoutingKey() {
         TicketSlaPorVencerEvent evento = new TicketSlaPorVencerEvent(
                 1L, "Wifi caido", "ALTA", Instant.now().plusSeconds(1800), 3L, 9L, Instant.now());

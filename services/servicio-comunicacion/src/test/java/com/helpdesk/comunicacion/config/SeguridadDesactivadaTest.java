@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ComunicacionController.class)
-@Import(SeguridadConfig.class)
+@Import({SeguridadConfig.class, AccesoComunicacion.class, ConsultaTickets.class})
 class SeguridadDesactivadaTest {
 
     @Autowired
