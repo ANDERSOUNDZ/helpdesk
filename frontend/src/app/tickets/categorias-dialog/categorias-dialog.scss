@@ -5,10 +5,21 @@
 .formulario { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 12px; }
 .nombre { flex: 1 1 180px; }
 .detalle { flex: 2 1 240px; }
-.acciones-form { display: flex; gap: 8px; padding-top: 6px; }
+.acciones-form { display: flex; gap: 8px; margin-left: auto; padding: 6px 0 10px; }
 .lista { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
 .lista th { padding: 8px 6px; text-align: left; color: var(--gris); font-size: 0.72rem; font-weight: 500; border-bottom: 1px solid var(--linea); }
 .lista td { padding: 10px 6px; border-bottom: 1px solid var(--linea); vertical-align: middle; overflow-wrap: anywhere; }
 .lista .col-acciones { text-align: right; white-space: nowrap; }
 .col-acciones > * { margin-left: 4px; }
 .vacio { text-align: center; color: var(--gris); }
+
+/* En celular cada categoria ocupa dos renglones: nombre y descripcion arriba, botones abajo. */
+@media (max-width: 600px) {
+  .lista, .lista tbody, .lista tr, .lista td { display: block; }
+  .lista thead { display: none; }
+  .lista tr { padding: 12px 0; border-bottom: 1px solid var(--linea); }
+  .lista td { padding: 0; border: 0; }
+  .lista .col-acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 8px; }
+  .col-acciones > * { margin-left: 0; }
+  .vacio { padding: 8px 0 !important; }
+}

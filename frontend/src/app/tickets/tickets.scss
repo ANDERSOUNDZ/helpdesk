@@ -5,10 +5,12 @@
 
 .pie-formulario { display: flex; justify-content: flex-end; margin-top: 8px; }
 
-.reasignar { display: flex; margin: 4px 0 0 -12px; }
+.mat-column-tecnico { min-width: 128px; }
+.mat-column-bitacora { width: 1%; }
+.reasignar { display: flex; width: max-content; margin-top: 6px; --mat-button-filled-container-height: 26px; font-size: 0.75rem; }
 
 .col-acciones { text-align: right; }
-.grupo-acciones { display: flex; justify-content: flex-end; align-items: center; gap: 6px; white-space: nowrap; }
+.grupo-acciones { display: flex; justify-content: flex-end; align-items: center; gap: 4px; white-space: nowrap; }
 
 @media (max-width: 700px) {
   .rejilla { grid-template-columns: 1fr; }

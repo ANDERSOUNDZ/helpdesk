@@ -1,26 +1,20 @@
 <div class="vista">
-  <div class="cabecera-vista">
-    <div>
-      @if (auth.puede('SOLICITANTE', 'ADMINISTRADOR')) {
-        <h1>{{ auth.puede('ADMINISTRADOR') ? 'Cola de casos' : 'Tickets' }}</h1>
-        <p>{{ auth.puede('ADMINISTRADOR') ? 'Gestión integral de incidentes, categorías y asignaciones.' : 'Registra un nuevo incidente o consulta el estado de tus solicitudes.' }}</p>
-      } @else {
-        <h1>Cola de casos</h1>
-        <p>Toma los casos sin asignar y finaliza los que tienes en atención.</p>
-      }
-    </div>
-    <div class="acciones">
-      @if (auth.puede('ADMINISTRADOR')) {
-        <button mat-stroked-button (click)="abrirModalCategorias()">Categorías</button>
-      }
-      <button mat-stroked-button (click)="cargarDatos()"><mat-icon>refresh</mat-icon> Actualizar</button>
-      @if (auth.puede('ADMINISTRADOR')) {
-        <button mat-flat-button (click)="formularioAbierto.set(!formularioAbierto())" [attr.aria-expanded]="formularioAbierto()">
-          {{ formularioAbierto() ? 'Ocultar formulario' : 'Registrar incidente' }}
-        </button>
-      }
-    </div>
-  </div>
+  <app-cabecera
+    [titulo]="auth.puede('ADMINISTRADOR', 'TECNICO') ? 'Cola de casos' : 'Tickets'"
+    [texto]="auth.puede('ADMINISTRADOR') ? 'Gestión integral de incidentes, categorías y asignaciones.' : (auth.puede('SOLICITANTE') ? 'Registra un nuevo incidente o consulta el estado de tus solicitudes.' : 'Toma los casos sin asignar y finaliza los que tienes en atención.')">
+    @if (auth.puede('ADMINISTRADOR')) {
+      <button mat-flat-button class="btn-secundario" (click)="abrirModalCategorias()">Categorías</button>
+    }
+    <button mat-flat-button class="btn-secundario" (click)="actualizar()" [disabled]="actualizando()">
+      @if (actualizando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> }
+      Actualizar
+    </button>
+    @if (auth.puede('ADMINISTRADOR')) {
+      <button mat-flat-button (click)="formularioAbierto.set(!formularioAbierto())" [attr.aria-expanded]="formularioAbierto()">
+        {{ formularioAbierto() ? 'Ocultar formulario' : 'Registrar incidente' }}
+      </button>
+    }
+  </app-cabecera>
 
   <!-- Alta de incidentes: solicitante y administrador (el tecnico no crea tickets) -->
   @if (formularioVisible) {
@@ -86,7 +80,7 @@
           </div>
           <div class="pie-formulario">
             <button mat-flat-button type="submit" [disabled]="enviando()">
-              {{ enviando() ? 'Registrando...' : 'Crear incidente' }}
+              @if (enviando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Registrando... } @else { Crear incidente }
             </button>
           </div>
         </form>
@@ -104,7 +98,6 @@
     <div class="filtros">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtro-texto">
         <mat-label>Buscar por número, asunto o detalle</mat-label>
-        <mat-icon matPrefix>search</mat-icon>
         <input matInput [ngModel]="texto()" (ngModelChange)="cambiarTexto($event)" autocomplete="off">
       </mat-form-field>
 
@@ -136,11 +129,14 @@
         </mat-select>
       </mat-form-field>
 
-      <button mat-stroked-button (click)="limpiarFiltros()" [disabled]="!texto() && !filtroEstado() && !filtroPrioridad() && filtroCategoria() === ''">Limpiar filtros</button>
+      <button mat-flat-button class="btn-secundario" (click)="limpiarFiltros()" [disabled]="!texto() && !filtroEstado() && !filtroPrioridad() && filtroCategoria() === ''">Limpiar filtros</button>
     </div>
 
-    <div class="tabla-scroll">
-      <table mat-table [dataSource]="visibles()" [trackBy]="trackPorId" class="tabla">
+    @if (cargando()) {
+      <app-cargando texto="Cargando incidentes..."></app-cargando>
+    }
+    <div class="tabla-scroll" [hidden]="cargando()">
+      <table mat-table [dataSource]="visibles()" [trackBy]="trackPorId" class="tabla tabla-tarjetas">
 
         <ng-container matColumnDef="id">
           <th mat-header-cell *matHeaderCellDef class="col-id">#ID</th>
@@ -165,28 +161,28 @@
 
         <ng-container matColumnDef="prioridad">
           <th mat-header-cell *matHeaderCellDef>Prioridad</th>
-          <td mat-cell *matCellDef="let t"><span [class]="'pill pill-' + t.prioridad?.toLowerCase()">{{ etiquetaPrioridad(t.prioridad) }}</span></td>
+          <td mat-cell data-etiqueta="Prioridad" *matCellDef="let t"><span [class]="'pill pill-' + t.prioridad?.toLowerCase()">{{ etiquetaPrioridad(t.prioridad) }}</span></td>
         </ng-container>
 
         <ng-container matColumnDef="estado">
           <th mat-header-cell *matHeaderCellDef>Estado</th>
-          <td mat-cell *matCellDef="let t"><span [class]="'pill pill-' + t.estado?.toLowerCase()">{{ etiquetaEstado(t.estado) }}</span></td>
+          <td mat-cell data-etiqueta="Estado" *matCellDef="let t"><span [class]="'pill pill-' + t.estado?.toLowerCase()">{{ etiquetaEstado(t.estado) }}</span></td>
         </ng-container>
 
         <ng-container matColumnDef="tecnico">
           <th mat-header-cell *matHeaderCellDef>Técnico asignado</th>
-          <td mat-cell *matCellDef="let t" [class.tenue]="!t.tecnicoId">
+          <td mat-cell data-etiqueta="Técnico" *matCellDef="let t" [class.tenue]="!t.tecnicoId">
             {{ getNombreTecnico(t.tecnicoId) }}
             @if (t.estado === 'EN_PROGRESO' && auth.puede('ADMINISTRADOR')) {
-              <button mat-button class="boton-chico reasignar" (click)="abrirModalAsignar(t)" title="Pasar el caso a otro técnico">Reasignar</button>
+              <button mat-flat-button class="boton-chico reasignar btn-aviso" (click)="abrirModalAsignar(t)" title="Pasar el caso a otro técnico">Reasignar</button>
             }
           </td>
         </ng-container>
 
         <ng-container matColumnDef="bitacora">
           <th mat-header-cell *matHeaderCellDef>Bitácora</th>
-          <td mat-cell *matCellDef="let t">
-            <button mat-stroked-button class="boton-chico" (click)="abrirModalDetalle(t)" title="Ver notas de este incidente">Notas</button>
+          <td mat-cell data-etiqueta="Bitácora" *matCellDef="let t">
+            <button mat-flat-button class="boton-chico btn-secundario" (click)="abrirModalDetalle(t)" title="Ver notas de este incidente">Notas</button>
           </td>
         </ng-container>
 
@@ -194,25 +190,30 @@
           <th mat-header-cell *matHeaderCellDef class="col-acciones">Acciones</th>
           <td mat-cell *matCellDef="let t" class="col-acciones">
             <div class="grupo-acciones">
+              @if (ocupado() === t.id) {
+                <span class="tenue">Procesando...</span>
+                <mat-spinner diameter="28" aria-label="Procesando"></mat-spinner>
+              } @else {
               @if (t.estado === 'ABIERTO' && auth.puede('TECNICO', 'ADMINISTRADOR')) {
-                <button mat-stroked-button class="boton-chico" (click)="abrirModalAsignar(t)">Asignar</button>
+                <button mat-flat-button class="boton-chico" (click)="abrirModalAsignar(t)">Asignar</button>
               }
               @if (t.estado === 'EN_PROGRESO' && puedeAtender(t) && auth.puede('TECNICO', 'ADMINISTRADOR')) {
-                <button mat-flat-button class="boton-chico" (click)="resolverTicket(t)">Finalizar</button>
+                <button mat-flat-button class="boton-chico btn-exito" (click)="resolverTicket(t)">Finalizar</button>
               }
               @if (esSoloLectura(t)) {
                 <span class="tenue" [title]="'Lo atiende ' + getNombreTecnico(t.tecnicoId)">Solo lectura</span>
               }
               @if (t.estado === 'RESUELTO' && auth.puede('SOLICITANTE', 'ADMINISTRADOR')) {
-                <button mat-stroked-button class="boton-chico" (click)="reabrirTicket(t)" title="La falla persiste en el mismo tema">Reabrir</button>
+                <button mat-flat-button class="boton-chico btn-aviso" (click)="reabrirTicket(t)" title="La falla persiste en el mismo tema">Reabrir</button>
               }
               @if (auth.puede('ADMINISTRADOR')) {
-                <button mat-stroked-button class="boton-chico" (click)="abrirModalEditarTicket(t)">Editar</button>
-                <button mat-icon-button class="icono-peligro" (click)="eliminarTicket(t.id)" title="Eliminar ticket" [attr.aria-label]="'Eliminar ticket ' + t.id">
-                  <mat-icon>delete_outline</mat-icon>
+                <button mat-flat-button class="boton-chico btn-aviso" (click)="abrirModalEditarTicket(t)">Editar</button>
+                <button mat-flat-button class="boton-chico btn-peligro" (click)="eliminarTicket(t.id)" title="Eliminar ticket" [attr.aria-label]="'Eliminar ticket ' + t.id">
+                  Eliminar
                 </button>
               }
               @if (sinAcciones(t)) { <span class="tenue">—</span> }
+              }
             </div>
           </td>
         </ng-container>
@@ -222,7 +223,7 @@
 
         <tr class="mat-row" *matNoDataRow>
           <td class="mat-cell sin-datos" colspan="7">
-            {{ tickets().length ? 'Ningún incidente coincide con los filtros.' : 'No hay incidentes registrados en la base de datos.' }}
+            {{ tickets().length ? 'Ningún incidente coincide con los filtros.' : (auth.puede('TECNICO', 'ADMINISTRADOR') ? 'No hay incidentes registrados.' : 'Todavía no has registrado incidentes.') }}
           </td>
         </tr>
       </table>

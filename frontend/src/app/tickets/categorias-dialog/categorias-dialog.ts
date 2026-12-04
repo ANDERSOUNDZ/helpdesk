@@ -1,6 +1,9 @@
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Cargando } from '../../shared/cargando';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, ReactiveFormsModule, Validators, FormGroupDirective } from '@angular/forms';
+import { FormBuilder, FormControl, NgForm, ReactiveFormsModule, Validators, FormGroupDirective } from '@angular/forms';
+import { ErrorStateMatcher } from '@angular/material/core';
 import { MatDialogRef, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -12,7 +15,7 @@ import { Categoria } from '../../models/helpdesk.model';
 @Component({
   selector: 'app-categorias-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
+  imports: [MatProgressSpinnerModule, Cargando, CommonModule, ReactiveFormsModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatButtonModule],
   templateUrl: './categorias-dialog.html',
   styleUrl: './categorias-dialog.scss',
 })
@@ -25,6 +28,8 @@ export class CategoriasDialog implements OnInit {
   readonly editando = signal<Categoria | null>(null);
   readonly confirmandoId = signal<number | null>(null);
   readonly guardando = signal(false);
+  readonly cargando = signal(true);
+  readonly eliminandoId = signal<number | null>(null);
   readonly error = signal('');
   /** Indica al cerrar si hubo cambios, para que la pantalla recargue la lista. */
   private huboCambios = false;
@@ -38,6 +43,12 @@ export class CategoriasDialog implements OnInit {
     return control.value.length > 0 && control.value.trim().length === 0 ? { vacio: true } : null;
   }
 
+  /** El nombre se marca al escribir mal o al enviar; salir del campo vacio no basta. */
+  readonly alEscribirOEnviar: ErrorStateMatcher = {
+    isErrorState: (control: FormControl | null, form: FormGroupDirective | NgForm | null) =>
+      !!control?.invalid && (control.dirty || !!form?.submitted)
+  };
+
   get f() {
     return this.form.controls;
   }
@@ -48,8 +59,16 @@ export class CategoriasDialog implements OnInit {
 
   private cargar(): void {
     this.helpdeskService.getCategorias().subscribe({
-      next: (lista) => this.categorias.set(lista),
-      error: () => this.error.set('No se pudieron cargar las categorias')
+      next: (lista) => {
+        this.categorias.set(lista);
+        this.cargando.set(false);
+        this.eliminandoId.set(null);
+      },
+      error: () => {
+        this.cargando.set(false);
+        this.eliminandoId.set(null);
+        this.error.set('No se pudieron cargar las categorías');
+      }
     });
   }
 
@@ -91,7 +110,7 @@ export class CategoriasDialog implements OnInit {
       },
       error: (err) => {
         this.guardando.set(false);
-        this.error.set(err?.error?.detail ?? err?.error?.message ?? 'No se pudo guardar la categoria');
+        this.error.set(err?.error?.detail ?? err?.error?.message ?? 'No se pudo guardar la categoría');
       }
     });
   }
@@ -103,6 +122,7 @@ export class CategoriasDialog implements OnInit {
 
   eliminar(c: Categoria): void {
     if (!c.id) return;
+    this.eliminandoId.set(c.id);
     this.helpdeskService.eliminarCategoria(c.id).subscribe({
       next: () => {
         this.confirmandoId.set(null);
@@ -111,7 +131,8 @@ export class CategoriasDialog implements OnInit {
       },
       error: (err) => {
         this.confirmandoId.set(null);
-        this.error.set(err?.error?.detail ?? err?.error?.message ?? 'No se pudo eliminar la categoria');
+        this.eliminandoId.set(null);
+        this.error.set(err?.error?.detail ?? err?.error?.message ?? 'No se pudo eliminar la categoría');
       }
     });
   }

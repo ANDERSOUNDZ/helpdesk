@@ -5,10 +5,12 @@
 .datos strong { color: var(--tinta); font-weight: 500; }
 .datos .pill { margin-left: 6px; }
 .ancho { width: 100%; }
-.publicar { display: flex; justify-content: flex-end; }
-h3 { margin: 20px 0 6px; font-size: 0.95rem; font-weight: 500; }
-.historial { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
-.historial th { padding: 8px 6px; text-align: left; color: var(--gris); font-size: 0.72rem; font-weight: 500; border-bottom: 1px solid var(--linea); }
-.historial td { padding: 12px 6px; vertical-align: top; border-bottom: 1px solid var(--linea); overflow-wrap: anywhere; }
-.registro { width: 130px; }
+.publicar { display: flex; justify-content: flex-end; margin-top: 4px; }
+mat-dialog-content { max-height: 70vh; }
+h3 { margin: 18px 0 8px; font-size: 1.05rem; font-weight: 500; }
+.historial { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 4px; padding: 0; list-style: none; }
+.historial li { padding: 12px 14px; border: 1px solid var(--linea); border-radius: 14px; font-size: 0.8125rem; }
+.firma { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.firma strong { font-weight: 600; }
+.historial p { margin: 6px 0 0; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
 .vacio { text-align: center; color: var(--gris); }

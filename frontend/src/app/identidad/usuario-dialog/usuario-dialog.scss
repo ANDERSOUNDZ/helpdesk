@@ -1,4 +1,8 @@
 .titulo { padding: 0; margin: 4px 0 0; }
 .titulo::before { display: none; }
-.formulario { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+mat-dialog-content { max-height: 72vh; }
+.formulario { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 2px 12px; padding-top: 6px; }
+.completo, .acceso, .caja-error { grid-column: 1 / -1; }
+.usuario-acceso { margin-bottom: 14px; }
+@media (max-width: 600px) { .formulario { grid-template-columns: minmax(0, 1fr); } }
 .acceso { margin: 4px 0 8px; padding-top: 14px; border-top: 1px solid var(--linea); font-size: 0.875rem; font-weight: 500; }

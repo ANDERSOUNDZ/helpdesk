@@ -1,25 +1,6 @@
-.pantalla { display: flex; flex-direction: column; min-height: 100vh; }
+:host { display: block; width: 100%; max-width: 380px; }
 
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 22px 32px;
-  border-bottom: 1px solid var(--linea);
-}
-
-.marca { font-weight: 600; }
-
-main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 28px 16px 40px; text-align: center; }
-
-img { object-fit: contain; mix-blend-mode: multiply; }
-
-h1 { margin: 12px 0 0; font-size: clamp(2rem, 5vw, 3.25rem); font-weight: 500; letter-spacing: -0.035em; line-height: 1.1; }
-
-.entrada { max-width: 460px; margin: 16px 0 28px; color: var(--gris); font-size: 0.9375rem; line-height: 1.6; }
-
-form { display: flex; flex-direction: column; width: 100%; max-width: 360px; text-align: left; }
+form { display: flex; flex-direction: column; text-align: left; }
+mat-form-field { margin-bottom: 16px; }
+.etiqueta { margin: 0 0 6px; font-size: 0.875rem; font-weight: 500; }
+.entrar { --mat-button-filled-container-height: 46px; margin-top: 8px; }

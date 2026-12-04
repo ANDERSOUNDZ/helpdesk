@@ -33,6 +33,13 @@ export interface PartesDescripcion {
 }
 
 /** La descripcion del ticket guarda "Solicitante: Nombre [Depto]. Detalle: ..."; los textos libres quedan como detalle. */
+/** Inversa de partesDescripcion: vuelve a armar el texto que guarda servicio-tickets. */
+export function componerDescripcion({ solicitante, departamento, detalle }: PartesDescripcion): string {
+  if (!solicitante) return detalle;
+  const quien = departamento ? `${solicitante} [${departamento}]` : solicitante;
+  return detalle ? `Solicitante: ${quien}. Detalle: ${detalle}` : `Solicitante: ${quien}.`;
+}
+
 export function partesDescripcion(descripcion?: string | null): PartesDescripcion {
   const texto = (descripcion ?? '').trim();
   const partes = /^Solicitante:\s*(.*?)(?:\s*\[([^\]]*)\])?\s*(?:\.\s*Detalle:\s*([\s\S]*)|\.?)$/.exec(texto);

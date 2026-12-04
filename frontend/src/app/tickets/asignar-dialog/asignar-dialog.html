@@ -1,10 +1,10 @@
 <div class="modal-cabecera">
   <span class="sobre">Asignación de soporte</span>
-  <h2 mat-dialog-title class="titulo">Asignar técnico al ticket #{{ data.ticket.id }}</h2>
+  <h2 mat-dialog-title class="titulo">{{ reasignando ? 'Reasignar' : 'Asignar' }} el ticket #{{ data.ticket.id }}</h2>
 </div>
 
 <mat-dialog-content>
-  <div class="caja-aviso">
+  <div class="caja-dato">
     <span class="tenue">Incidente seleccionado</span>
     <div class="asunto">{{ data.ticket.titulo }}</div>
     @if (partes.detalle) { <span class="sub">{{ partes.detalle }}</span> }
@@ -13,15 +13,15 @@
 
   <mat-form-field appearance="outline" class="ancho">
     <mat-label>Técnico especialista</mat-label>
-    <mat-select [(ngModel)]="tecnicoIdSeleccionado" required>
+    <mat-select [(ngModel)]="tecnicoIdSeleccionado" placeholder="Elige quién lo atiende">
       @for (tec of data.tecnicos; track tec.id) {
-        <mat-option [value]="tec.id">{{ tec.nombre }} — #{{ tec.id }} ({{ etiquetaRol(tec.rol) }})</mat-option>
+        <mat-option [value]="tec.id" [disabled]="tec.id === data.ticket.tecnicoId">{{ tec.nombre }} · {{ tec.id === data.ticket.tecnicoId ? 'actual' : etiquetaRol(tec.rol) }}</mat-option>
       }
     </mat-select>
   </mat-form-field>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cancelar()">Cancelar</button>
-  <button mat-flat-button [disabled]="!tecnicoIdSeleccionado" (click)="confirmar()">Confirmar asignación</button>
+  <button mat-flat-button class="btn-secundario" (click)="cancelar()">Cancelar</button>
+  <button mat-flat-button [disabled]="!tecnicoIdSeleccionado" (click)="confirmar()">{{ reasignando ? 'Reasignar' : 'Confirmar asignación' }}</button>
 </mat-dialog-actions>

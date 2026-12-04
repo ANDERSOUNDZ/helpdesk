@@ -1,0 +1,50 @@
+<section class="contenedor seccion" id="producto">
+  <div class="encabezado">
+    <div>
+      <h2 class="titulo">Cola de casos</h2>
+      <p class="bajada">Cada incidente queda con número, área, categoría, prioridad, responsable y estado, a la vista de quien lo atiende.</p>
+    </div>
+    <button mat-flat-button type="button" (click)="irAlAcceso()">Ingresar al sistema</button>
+  </div>
+  <figure class="lienzo">
+    <img src="portada/cola.webp" loading="lazy" alt="Cola de casos con la prioridad, el estado y el técnico de cada incidente">
+  </figure>
+  <ul class="etapas">
+    @for (e of etapas; track e.titulo) {
+      <li>
+        <app-medio [imagen]="e.imagen" [video]="e.video" [alt]="e.alt"></app-medio>
+        <h3>{{ e.titulo }}</h3>
+        <p>{{ e.texto }}</p>
+      </li>
+    }
+  </ul>
+</section>
+
+<section class="contenedor seccion" id="plazos">
+  <div class="encabezado">
+    <div>
+      <span class="rotulo">Plazos de atención</span>
+      <h2 class="titulo">Cada prioridad tiene un tiempo límite</h2>
+    </div>
+  </div>
+  <div class="plazos">
+    <div class="cuerpo">
+      @let actual = plazos[elegido()];
+      <div class="lado">
+        <div class="opciones" role="group" aria-label="Elegir prioridad">
+          @for (p of plazos; track p.horas; let i = $index) {
+            <button type="button" [class.activa]="elegido() === i" [attr.aria-pressed]="elegido() === i" (click)="elegido.set(i)">
+              {{ p.prioridad }}
+            </button>
+          }
+        </div>
+        <div class="cifra">
+          <strong>{{ actual.horas }} h</strong>
+          <p>{{ actual.texto }}</p>
+        </div>
+      </div>
+      <app-medio [imagen]="actual.imagen" [alt]="actual.alt"></app-medio>
+    </div>
+  </div>
+  <p class="nota">El sistema revisa los plazos y avisa cuando un caso está por vencer o ya venció.</p>
+</section>

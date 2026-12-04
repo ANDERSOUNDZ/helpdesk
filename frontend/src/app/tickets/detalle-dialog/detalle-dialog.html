@@ -20,35 +20,36 @@
   } @else {
     <mat-form-field appearance="outline" class="ancho">
       <mat-label>Nueva intervención o nota técnica</mat-label>
-      <textarea matInput [(ngModel)]="nuevaNota" rows="3" maxlength="1000" placeholder="Detalle técnico del avance o resolución..."></textarea>
+      <textarea matInput [(ngModel)]="nuevaNota" rows="2" maxlength="1000" placeholder="Detalle técnico del avance o resolución..."></textarea>
       <mat-hint align="end">{{ nuevaNota.length }}/1000</mat-hint>
     </mat-form-field>
     <div class="publicar">
-      <button mat-flat-button [disabled]="!nuevaNota.trim()" (click)="agregarNota()">Publicar nota</button>
+      <button mat-flat-button [disabled]="!nuevaNota.trim() || publicando" (click)="agregarNota()">
+        @if (publicando) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Publicando... } @else { Publicar nota }
+      </button>
     </div>
   }
 
   <h3>Historial de intervenciones</h3>
-  <table class="historial">
-    <thead>
-      <tr><th class="registro">Registro</th><th>Detalle de la nota</th></tr>
-    </thead>
-    <tbody>
-      @for (c of comentarios; track c.id) {
-        <tr>
-          <td class="registro">
-            {{ nombreAutor(c) }}
-            @if (c.creadoEn) { <span class="sub">{{ c.creadoEn | date:'dd/MM · HH:mm' }}</span> }
-          </td>
-          <td>{{ c.texto }}</td>
-        </tr>
-      } @empty {
-        <tr><td colspan="2" class="vacio">No se han registrado notas técnicas para este incidente.</td></tr>
-      }
-    </tbody>
-  </table>
+  @if (cargando) {
+    <app-cargando texto="Cargando notas..." [diametro]="36"></app-cargando>
+  } @else {
+  <ul class="historial">
+    @for (c of comentarios; track c.id) {
+      <li>
+        <div class="firma">
+          <strong>{{ nombreAutor(c) }}</strong>
+          @if (c.creadoEn) { <span class="tenue">{{ c.creadoEn | date:'dd/MM/yyyy · HH:mm' }}</span> }
+        </div>
+        <p>{{ c.texto }}</p>
+      </li>
+    } @empty {
+      <li class="vacio">No se han registrado notas técnicas para este incidente.</li>
+    }
+  </ul>
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cerrar()">Cerrar</button>
+  <button mat-flat-button class="btn-secundario" (click)="cerrar()">Cerrar</button>
 </mat-dialog-actions>

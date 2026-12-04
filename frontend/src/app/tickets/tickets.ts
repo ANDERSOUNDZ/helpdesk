@@ -1,16 +1,17 @@
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Cargando } from '../shared/cargando';
 import { Component, OnInit, OnDestroy, ViewChild, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, FormGroupDirective, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { MatTableModule } from '@angular/material/table';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Subscription, interval } from 'rxjs';
+import { Avisos } from '../shared/avisos';
+import { Observable, Subscription, finalize, interval } from 'rxjs';
 import { HelpdeskService } from '../services/helpdesk.service';
 import { AuthService } from '../auth/auth.service';
 import { Ticket, Usuario, Prioridad, EstadoTicket, Comentario, Categoria } from '../models/helpdesk.model';
@@ -21,6 +22,7 @@ import { CategoriasDialog } from './categorias-dialog/categorias-dialog';
 import { etiquetaEstado, etiquetaPrioridad, partesDescripcion } from '../shared/etiquetas';
 import { puedeEscribirEn, textoBuscado } from '../shared/bitacora';
 import { ConfirmarDialog } from '../shared/confirmar-dialog';
+import { Cabecera } from '../shared/cabecera';
 
 /** La descripcion del ticket guarda "Solicitante: ... [Depto]. Detalle: ..." y la base admite 1000 caracteres. */
 const MAX_DETALLE = 800;
@@ -34,26 +36,24 @@ function noVacio(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-tickets',
   standalone: true,
-  imports: [
+  imports: [Cabecera, MatProgressSpinnerModule, Cargando, 
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
     MatTableModule,
     MatButtonModule,
-    MatIconModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
     MatPaginatorModule,
     MatDialogModule,
-    MatSnackBarModule
   ],
   templateUrl: './tickets.html',
   styleUrl: './tickets.scss',
 })
 export class Tickets implements OnInit, OnDestroy {
   private helpdeskService = inject(HelpdeskService);
-  private snackBar = inject(MatSnackBar);
+  private avisos = inject(Avisos);
   private dialog = inject(MatDialog);
   private fb = inject(FormBuilder);
   private autoRefreshSub?: Subscription;
@@ -105,10 +105,16 @@ export class Tickets implements OnInit, OnDestroy {
   readonly opcionesPagina = [5, 10, 25];
   readonly maxDetalle = MAX_DETALLE;
 
-  departamentos: string[] = ['Contabilidad', 'Recursos Humanos', 'Ventas', 'Operaciones', 'Tecnologia / TI', 'Logistica'];
+  departamentos: string[] = ['Contabilidad', 'Recursos Humanos', 'Ventas', 'Operaciones', 'Tecnología / TI', 'Logística'];
 
   // --- FORMULARIO DE ALTA ---
   readonly enviando = signal(false);
+
+  // --- ESPERAS: cada una muestra un spinner ---
+  readonly cargando = signal(true);
+  readonly actualizando = signal(false);
+  /** Ticket sobre el que hay una accion en curso. */
+  readonly ocupado = signal<number | null>(null);
   readonly formulario = this.fb.nonNullable.group({
     solicitante: [this.nombreDeSesion(), [Validators.required, noVacio, Validators.minLength(3), Validators.maxLength(100)]],
     departamento: ['Operaciones', [Validators.required]],
@@ -161,6 +167,8 @@ export class Tickets implements OnInit, OnDestroy {
     this.cargarDatos();
     this.autoRefreshSub = interval(3000).subscribe(() => {
       this.cargarTickets();
+      // Si identidad no respondio al entrar, se vuelve a intentar para no mostrar "Tecnico #id".
+      if (!this.usuarios().length) this.cargarUsuarios();
     });
   }
 
@@ -176,13 +184,39 @@ export class Tickets implements OnInit, OnDestroy {
     this.cargarCategorias();
   }
 
+  /** Boton Actualizar: igual que cargarDatos, pero mostrando que esta trabajando. */
+  actualizar(): void {
+    this.actualizando.set(true);
+    this.cargarUsuarios();
+    this.cargarCategorias();
+    this.cargarTickets(() => this.actualizando.set(false));
+  }
+
+  /** Ejecuta una accion sobre un ticket y deja el spinner en su fila hasta que la cola queda al dia. */
+  private accionSobre<T>(id: number, peticion: Observable<T>, alTerminar: () => void, mensajeError: string): void {
+    this.ocupado.set(id);
+    peticion.subscribe({
+      next: () => {
+        alTerminar();
+        this.cargarTickets(() => this.ocupado.set(null));
+      },
+      error: (err) => {
+        this.ocupado.set(null);
+        this.avisos.error(err?.error?.detail ?? mensajeError);
+      }
+    });
+  }
+
   /** Evita repintar la tabla cada 3 s cuando los datos no cambiaron (los botones no "parpadean" al hacer clic). */
   private firmaTickets = '';
 
   trackPorId = (_: number, t: Ticket) => t.id;
 
-  cargarTickets(): void {
-    this.helpdeskService.getTickets().subscribe({
+  cargarTickets(alTerminar?: () => void): void {
+    this.helpdeskService.getTickets().pipe(finalize(() => {
+      this.cargando.set(false);
+      alTerminar?.();
+    })).subscribe({
       next: (res) => {
         const firma = JSON.stringify(res);
         if (firma !== this.firmaTickets) {
@@ -204,7 +238,7 @@ export class Tickets implements OnInit, OnDestroy {
   getNombreTecnico(tecnicoId?: number | null): string {
     if (!tecnicoId) return 'Sin asignar';
     const tec = this.usuarios().find(u => u.id === tecnicoId);
-    return tec ? tec.nombre : `Tecnico #${tecnicoId}`;
+    return tec ? tec.nombre : `Técnico #${tecnicoId}`;
   }
 
   // --- FILTROS Y PAGINACION ---
@@ -251,7 +285,7 @@ export class Tickets implements OnInit, OnDestroy {
 
   nombreCategoria(id?: number | null): string {
     if (!id) return '';
-    return this.categorias().find(c => c.id === id)?.nombre ?? `Categoria #${id}`;
+    return this.categorias().find(c => c.id === id)?.nombre ?? `Categoría #${id}`;
   }
 
   abrirModalCategorias(): void {
@@ -286,8 +320,8 @@ export class Tickets implements OnInit, OnDestroy {
   /** El servidor responde {"detail": ...} (ProblemDetail) o {"message": ...} segun la version; se aceptan ambos. */
   private mensajeDeError(err: { status?: number; error?: { detail?: string; message?: string } }): string {
     switch (err?.status) {
-      case 0: return 'No hay conexion con servicio-tickets';
-      case 401: return 'Tu sesion vencio. Vuelve a iniciar sesion';
+      case 0: return 'No hay conexión con el servicio de tickets';
+      case 401: return 'Tu sesión venció. Vuelve a iniciar sesión';
       case 403: return 'No tienes permiso para crear tickets';
       default: return err?.error?.detail ?? err?.error?.message ?? 'No se pudo registrar el incidente';
     }
@@ -317,14 +351,14 @@ export class Tickets implements OnInit, OnDestroy {
     this.helpdeskService.crearTicket(nuevo).subscribe({
       next: (creado) => {
         this.enviando.set(false);
-        this.snackBar.open(`Incidente #${creado.id} registrado para ${solicitanteInfo}`, 'OK', { duration: 3000 });
+        this.avisos.exito(`Incidente #${creado.id} registrado para ${v.solicitante.trim()} (${v.departamento})`);
         this.reiniciarFormulario();
         this.pagina.set(0);
         this.cargarTickets();
       },
       error: (err) => {
         this.enviando.set(false);
-        this.snackBar.open(this.mensajeDeError(err), 'Cerrar', { duration: 4000 });
+        this.avisos.error(this.mensajeDeError(err));
       }
     });
   }
@@ -346,25 +380,28 @@ export class Tickets implements OnInit, OnDestroy {
     }
   }
 
+  /** Un tecnico solo puede tomar para si un ticket libre; los suyos si puede traspasarlos. */
+  private tecnicosPara(ticket: Ticket): Usuario[] {
+    const yo = this.auth.usuario();
+    const todos = this.tecnicosDisponibles();
+    return yo?.rol === 'TECNICO' && !ticket.tecnicoId ? todos.filter(u => u.id === yo.id) : todos;
+  }
+
   // --- MODAL DE ASIGNACIÓN DE TÉCNICO ---
   abrirModalAsignar(ticket: Ticket): void {
     const dialogRef = this.dialog.open(AsignarDialog, {
-      width: '420px',
+      width: '460px',
       data: {
         ticket,
-        tecnicos: this.tecnicosDisponibles()
+        tecnicos: this.tecnicosPara(ticket)
       }
     });
 
     dialogRef.afterClosed().subscribe((tecnicoId: number | undefined) => {
       if (tecnicoId && ticket.id) {
-        this.helpdeskService.asignarTicket(ticket.id, tecnicoId).subscribe({
-          next: () => {
-            this.snackBar.open(`Ticket #${ticket.id} asignado a tecnico #${tecnicoId}`, 'OK', { duration: 3000 });
-            this.cargarTickets();
-          },
-          error: () => this.snackBar.open('Error al asignar tecnico', 'Cerrar', { duration: 3000 })
-        });
+        this.accionSobre(ticket.id, this.helpdeskService.asignarTicket(ticket.id, tecnicoId),
+          () => this.avisos.exito(`Ticket #${ticket.id} asignado a ${this.getNombreTecnico(tecnicoId)}`),
+          'Error al asignar técnico');
       }
     });
   }
@@ -390,13 +427,9 @@ export class Tickets implements OnInit, OnDestroy {
 
     dialogRef.afterClosed().subscribe((datosActualizados: Partial<Ticket> | undefined) => {
       if (datosActualizados && ticket.id) {
-        this.helpdeskService.actualizarTicket(ticket.id, datosActualizados).subscribe({
-          next: () => {
-            this.snackBar.open(`Ticket #${ticket.id} actualizado correctamente`, 'OK', { duration: 3000 });
-            this.cargarTickets();
-          },
-          error: () => this.snackBar.open('Error al actualizar ticket', 'Cerrar', { duration: 3000 })
-        });
+        this.accionSobre(ticket.id, this.helpdeskService.actualizarTicket(ticket.id, datosActualizados),
+          () => this.avisos.exito(`Ticket #${ticket.id} actualizado correctamente`),
+          'Error al actualizar ticket');
       }
     });
   }
@@ -404,33 +437,23 @@ export class Tickets implements OnInit, OnDestroy {
   // --- TÉCNICO RESUELVE EL INCIDENTE ---
   resolverTicket(ticket: Ticket): void {
     if (!ticket.id) return;
-    this.helpdeskService.resolverTicket(ticket.id).subscribe({
-      next: () => {
-        // Registra nota automática de resolución en servicio-comunicacion y avisa al solicitante
-        this.registrarNota(ticket, ticket.tecnicoId || 1, ticket.solicitanteId,
-          'Trabajo tecnico finalizado satisfactoriamente. Incidente resuelto, en espera de validacion del solicitante.');
-
-        this.snackBar.open(`Ticket #${ticket.id} resuelto por el tecnico con nota de finalizacion`, 'OK', { duration: 3500 });
-        this.cargarTickets();
-      },
-      error: () => this.snackBar.open('Error al resolver ticket', 'Cerrar', { duration: 3000 })
-    });
+    this.accionSobre(ticket.id, this.helpdeskService.resolverTicket(ticket.id), () => {
+      // Registra nota automática de resolución en servicio-comunicacion y avisa al solicitante
+      this.registrarNota(ticket, ticket.tecnicoId || 1, ticket.solicitanteId,
+        'Trabajo técnico finalizado satisfactoriamente. Incidente resuelto, en espera de validación del solicitante.');
+      this.avisos.exito(`Ticket #${ticket.id} resuelto por el técnico con nota de finalización`);
+    }, 'Error al resolver ticket');
   }
 
   // --- SOLICITANTE REABRE EL TICKET ---
   reabrirTicket(ticket: Ticket): void {
     if (!ticket.id) return;
-    this.helpdeskService.reabrirTicket(ticket.id).subscribe({
-      next: () => {
-        // Registra la nota de reapertura en servicio-comunicacion y avisa al tecnico
-        this.registrarNota(ticket, ticket.solicitanteId, ticket.tecnicoId ?? null,
-          'Ticket reabierto: el problema o falla persiste en el mismo caso.');
-
-        this.snackBar.open(`Ticket #${ticket.id} reabierto. El tecnico fue notificado de que la falla persiste.`, 'OK', { duration: 3500 });
-        this.cargarTickets();
-      },
-      error: () => this.snackBar.open('Error al reabrir ticket', 'Cerrar', { duration: 3000 })
-    });
+    this.accionSobre(ticket.id, this.helpdeskService.reabrirTicket(ticket.id), () => {
+      // Registra la nota de reapertura en servicio-comunicacion y avisa al tecnico
+      this.registrarNota(ticket, ticket.solicitanteId, ticket.tecnicoId ?? null,
+        'Ticket reabierto: el problema o falla persiste en el mismo caso.');
+      this.avisos.exito(`Ticket #${ticket.id} reabierto. El técnico fue notificado de que la falla persiste.`);
+    }, 'Error al reabrir ticket');
   }
 
   /** Nota en la bitacora firmada por quien tiene la sesion (o por el autor indicado si el login esta apagado). */
@@ -445,7 +468,7 @@ export class Tickets implements OnInit, OnDestroy {
       texto
     };
     this.helpdeskService.crearComentario(nota).subscribe({
-      error: () => this.snackBar.open('El ticket cambio, pero no se pudo registrar la nota en la bitacora', 'Cerrar', { duration: 4000 })
+      error: () => this.avisos.error('El ticket cambió, pero no se pudo registrar la nota en la bitácora')
     });
   }
 
@@ -460,12 +483,8 @@ export class Tickets implements OnInit, OnDestroy {
   }
 
   private borrarTicket(id: number): void {
-    this.helpdeskService.eliminarTicket(id).subscribe({
-      next: () => {
-        this.snackBar.open(`Ticket #${id} eliminado`, 'OK', { duration: 3000 });
-        this.cargarTickets();
-      },
-      error: () => this.snackBar.open('Error al eliminar ticket', 'Cerrar', { duration: 3000 })
-    });
+    this.accionSobre(id, this.helpdeskService.eliminarTicket(id),
+      () => this.avisos.exito(`Ticket #${id} eliminado`),
+      'Error al eliminar ticket');
   }
 }

@@ -1,23 +1,23 @@
 <div class="vista">
-  <div class="cabecera-vista">
-    <div>
-      <h1>Comunicación</h1>
-      <p>Bitácora técnica compartida y avisos recientes de actividad.</p>
-    </div>
-    <div class="acciones">
-      @if (!auth.logueado()) {
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Actuar como</mat-label>
-          <mat-select [ngModel]="usuarioActualId" (ngModelChange)="cambiarUsuario($event)">
-            @for (u of usuarios; track u.id) { <mat-option [value]="u.id">{{ u.nombre }} · {{ etiquetaRol(u.rol) }}</mat-option> }
-          </mat-select>
-        </mat-form-field>
-      }
-      <button mat-stroked-button (click)="cargarDatos()"><mat-icon>refresh</mat-icon> Actualizar</button>
-    </div>
-  </div>
+  <app-cabecera
+    [titulo]="soloAvisos ? 'Avisos' : 'Comunicación'"
+    [texto]="soloAvisos ? 'Novedades de tus incidentes.' : 'Bitácora técnica compartida y avisos recientes de actividad.'">
+    @if (!auth.logueado()) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Actuar como</mat-label>
+        <mat-select [ngModel]="usuarioActualId" (ngModelChange)="cambiarUsuario($event)">
+          @for (u of usuarios; track u.id) { <mat-option [value]="u.id">{{ u.nombre }} · {{ etiquetaRol(u.rol) }}</mat-option> }
+        </mat-select>
+      </mat-form-field>
+    }
+    <button mat-flat-button class="btn-secundario" (click)="actualizar()" [disabled]="consultando">
+      @if (consultando) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> }
+      Actualizar
+    </button>
+  </app-cabecera>
 
-  <div class="columnas bloque">
+  <div class="columnas bloque" [class.solo-avisos]="soloAvisos">
+    @if (!soloAvisos) {
     <!-- Bitacora -->
     <section id="bitacora" class="bitacora">
       <div class="titulo-bloque"><h2>Bitácora de soporte</h2></div>
@@ -37,8 +37,9 @@
         </mat-form-field>
 
         <div class="publicar">
-          <button mat-flat-button (click)="agregarComentario()" [disabled]="enviandoComentario">
-            {{ enviandoComentario ? 'Publicando...' : 'Publicar comentario' }}
+          @if (!ticketsParaEscribir.length && !consultando) { <span class="tenue">No hay tickets en curso en los que puedas escribir.</span> }
+          <button mat-flat-button (click)="agregarComentario()" [disabled]="enviandoComentario || !nuevoComentarioTicketId || !nuevoComentarioTexto.trim()">
+            @if (enviandoComentario) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Publicando... } @else { Publicar comentario }
           </button>
         </div>
       </div>
@@ -65,17 +66,19 @@
       <div class="filtros">
         <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtro-texto">
           <mat-label>Buscar por texto, autor o asunto</mat-label>
-          <mat-icon matPrefix>search</mat-icon>
           <input matInput [ngModel]="busqueda" (ngModelChange)="onBusquedaChange($event)">
         </mat-form-field>
         @if (filtroTicketId) {
-          <button mat-stroked-button type="button" (click)="limpiarFiltroTicket()" aria-label="Quitar filtro de ticket">
-            Mostrando solo el ticket #{{ filtroTicketId }} <mat-icon iconPositionEnd>close</mat-icon>
+          <button mat-flat-button class="btn-secundario" type="button" (click)="limpiarFiltroTicket()" aria-label="Quitar filtro de ticket">
+            Ticket #{{ filtroTicketId }}: quitar filtro
           </button>
         }
       </div>
 
       <div class="lista">
+        @if (consultando) {
+          <app-cargando texto="Cargando bitácora..."></app-cargando>
+        } @else {
         @for (c of comentarios; track c.id) {
           <article>
             <div class="linea">
@@ -85,9 +88,13 @@
                 @if (getEstadoTicket(c) === 'RESUELTO') { <span class="pill pill-resuelto">Resuelto</span> }
               </div>
               @if (auth.puede('ADMINISTRADOR')) {
-                <button mat-button class="boton-chico boton-peligro" (click)="eliminarComentario(c.id)" aria-label="Eliminar comentario">
-                  <mat-icon>delete_outline</mat-icon> Eliminar
+                @if (borrando === c.id) {
+                  <mat-spinner diameter="28" aria-label="Eliminando"></mat-spinner>
+                } @else {
+                  <button mat-flat-button class="boton-chico btn-peligro" (click)="eliminarComentario(c.id)" aria-label="Eliminar comentario">
+                  Eliminar
                 </button>
+                }
               }
             </div>
             <p>{{ c.texto }}</p>
@@ -95,49 +102,56 @@
           </article>
         }
 
-        @if (comentarios.length === 0 && !cargandoComentarios) {
+        @if (comentarios.length === 0) {
           <p class="vacio">
             @if (filtroTicketId) { Este ticket aún no tiene comentarios. }
             @else { {{ seccion === 'RESUELTOS' ? 'No hay comentarios en la bitácora de tickets resueltos.' : 'No hay comentarios en la bitácora de tickets en curso.' }} }
           </p>
         }
-        @if (cargandoComentarios && comentarios.length === 0) {
-          <mat-progress-bar mode="indeterminate" aria-label="Cargando bitácora"></mat-progress-bar>
         }
       </div>
 
       <div class="paginacion">
         <span class="tenue">{{ totalComentarios }} resultados, página {{ pagina + 1 }} de {{ totalPaginas || 1 }}</span>
         <div class="acciones">
-          <button mat-stroked-button class="boton-chico" (click)="cambiarPagina(-1)" [disabled]="pagina <= 0">Anterior</button>
-          <button mat-stroked-button class="boton-chico" (click)="cambiarPagina(1)" [disabled]="pagina + 1 >= totalPaginas">Siguiente</button>
+          <button mat-flat-button class="boton-chico btn-secundario" (click)="cambiarPagina(-1)" [disabled]="pagina <= 0">Anterior</button>
+          <button mat-flat-button class="boton-chico btn-secundario" (click)="cambiarPagina(1)" [disabled]="pagina + 1 >= totalPaginas">Siguiente</button>
         </div>
       </div>
     </section>
+    }
 
     <!-- Avisos -->
     <aside>
-      <div class="titulo-bloque">
-        <h2>Avisos</h2>
-        <button mat-stroked-button class="boton-chico" (click)="marcarTodasLeidas()" [disabled]="contador.noLeidas === 0">Marcar leídas</button>
+      <div class="titulo-bloque cabecera-avisos">
+        <h2>{{ soloAvisos ? 'Recientes' : 'Avisos' }} @if (contador.noLeidas > 0) { <span class="sin-leer">{{ contador.noLeidas }}</span> }</h2>
+        <button mat-flat-button class="boton-chico btn-secundario" (click)="marcarTodasLeidas()" [disabled]="contador.noLeidas === 0 || marcando">
+          @if (marcando) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Marcando... } @else { Marcar leídas }
+        </button>
       </div>
-      <p class="tenue">{{ contador.noLeidas }} sin leer de {{ contador.total }} · {{ getNombreUsuario(usuarioActualId) }}</p>
-      <p class="tenue ayuda">Primero los no leídos. Haz clic para ir al ticket.</p>
+      <p class="tenue">{{ contador.noLeidas }} sin leer de {{ contador.total }}. Toca un aviso para {{ soloAvisos ? 'ver las notas del ticket' : 'ir al ticket' }}.</p>
 
+      @if (cargandoAvisos) {
+        <app-cargando texto="Cargando avisos..." [diametro]="36"></app-cargando>
+      } @else {
       <div class="avisos">
         @for (n of notificaciones; track n.id) {
-          <button type="button" class="aviso" [class]="'aviso ' + claseTipo(n.tipo)" [class.leida]="n.leida" (click)="abrirNotificacion(n)">
+          <button type="button" class="aviso" [class.leida]="n.leida" (click)="abrirNotificacion(n)">
             <span class="aviso-linea">
-              <span class="tipo">@if (!n.leida) { <i class="punto" aria-label="No leído"></i> }{{ etiquetaTipo(n.tipo) }}</span>
-              @if (n.creadaEn) { <span class="tenue">{{ n.creadaEn | date:'dd/MM · HH:mm' }}</span> }
+              <span class="tipo" [class.urgente]="esUrgente(n)">{{ tituloAviso(n) }}</span>
+              @if (!n.leida) { <span class="nuevo">Sin leer</span> }
             </span>
             <span class="mensaje">{{ n.mensaje }}</span>
-            @if (n.ticketId) { <span class="tenue">Ticket #{{ n.ticketId }} · {{ getTituloPorTicket(n.ticketId) }}</span> }
+            <span class="origen">@if (n.ticketId) {Ticket #{{ n.ticketId }} · {{ getTituloPorTicket(n.ticketId) }} · }@if (n.creadaEn) {{{ n.creadaEn | date:'dd/MM/yyyy HH:mm' }}}</span>
           </button>
         } @empty {
-          <p class="vacio">No tienes avisos por ahora.</p>
+          <div class="sin-avisos">
+            <strong>Estás al día</strong>
+            <span class="tenue">Aquí aparecerán las novedades de los tickets.</span>
+          </div>
         }
       </div>
+      }
     </aside>
   </div>
 </div>

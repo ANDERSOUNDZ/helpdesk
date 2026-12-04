@@ -1,32 +1,32 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { MatTabsModule } from '@angular/material/tabs';
 import { MatButtonModule } from '@angular/material/button';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Cargando } from './shared/cargando';
 
 import { AuthService } from './auth/auth.service';
-import { Login } from './auth/login/login';
+import { Portada } from './portada/portada';
 import { DashboardComponent } from './dashboard/dashboard.component';
 import { Tickets } from './tickets/tickets';
 import { Comunicacion } from './comunicacion/comunicacion';
 import { Identidad } from './identidad/identidad';
 import { Creditos } from './shared/creditos';
+import { Marca } from './shared/marca';
 import { etiquetaRol } from './shared/etiquetas';
 
-type Vista = 'metricas' | 'tickets' | 'comunicacion' | 'usuarios';
+type Vista = 'metricas' | 'reportes' | 'tickets' | 'comunicacion' | 'usuarios';
 
 @Component({
   selector: 'app-root',
   standalone: true,
   imports: [
-    MatTabsModule,
     MatButtonModule,
-    MatProgressBarModule,
-    Login,
+    Cargando,
+    Portada,
     DashboardComponent,
     Tickets,
     Comunicacion,
     Identidad,
-    Creditos
+    Creditos,
+    Marca
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss'
@@ -38,9 +38,10 @@ export class App {
   /** Secciones permitidas segun el rol de quien inicio sesion. */
   readonly vistas = computed(() => {
     const lista: { id: Vista; nombre: string }[] = [];
-    if (this.auth.puede('ADMINISTRADOR')) lista.push({ id: 'metricas', nombre: 'Métricas' });
+    if (this.auth.puede('ADMINISTRADOR')) lista.push({ id: 'metricas', nombre: 'Métricas' }, { id: 'reportes', nombre: 'Reportes' });
     lista.push({ id: 'tickets', nombre: 'Tickets' });
-    if (this.auth.puede('TECNICO', 'ADMINISTRADOR')) lista.push({ id: 'comunicacion', nombre: 'Comunicación' });
+    // El solicitante entra a la misma pantalla, pero solo con sus avisos.
+    lista.push({ id: 'comunicacion', nombre: this.auth.puede('TECNICO', 'ADMINISTRADOR') ? 'Comunicación' : 'Avisos' });
     if (this.auth.puede('ADMINISTRADOR')) lista.push({ id: 'usuarios', nombre: 'Usuarios' });
     return lista;
   });
@@ -59,6 +60,7 @@ export class App {
 
   abrir(vista: Vista): void {
     this.elegida.set(vista);
+    window.scrollTo(0, 0);
   }
 
   salir(): void {

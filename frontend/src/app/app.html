@@ -1,42 +1,42 @@
 @if (auth.cargando()) {
-  <mat-progress-bar mode="indeterminate" aria-label="Cargando"></mat-progress-bar>
-  <p class="cargando-inicial">Cargando...</p>
+  <app-cargando texto="Conectando con el servidor..." [diametro]="56"></app-cargando>
 } @else if (auth.requiereLogin() && !auth.logueado()) {
-  <app-login></app-login>
+  <app-portada></app-portada>
 } @else {
   <header class="barra">
     <div class="barra-interior">
-      <span class="marca">HelpDesk TI</span>
+      <app-marca></app-marca>
 
-      <nav mat-tab-nav-bar [tabPanel]="panel" [mat-stretch-tabs]="false" class="menu">
+      <nav class="menu" aria-label="Secciones">
         @for (v of vistas(); track v.id) {
-          <a mat-tab-link (click)="abrir(v.id)" [active]="actual() === v.id">{{ v.nombre }}</a>
+          <button type="button" [class.activa]="actual() === v.id" [attr.aria-current]="actual() === v.id ? 'page' : null" (click)="abrir(v.id)">{{ v.nombre }}</button>
         }
       </nav>
 
       @if (auth.logueado()) {
         <div class="sesion">
-          <span class="usuario-sesion">{{ auth.usuario()?.nombre }}</span>
-          <span class="rol-sesion">{{ etiquetaRol(auth.usuario()?.rol) }}</span>
-          <button mat-stroked-button class="boton-chico" (click)="salir()">Salir</button>
+          <span class="datos-sesion">
+            <span class="usuario-sesion">{{ auth.usuario()?.nombre }}</span>
+            <span class="rol-sesion">{{ etiquetaRol(auth.usuario()?.rol) }}</span>
+          </span>
+          <button mat-flat-button class="btn-secundario" (click)="salir()">Cerrar sesión</button>
         </div>
       }
     </div>
   </header>
 
-  <mat-tab-nav-panel #panel>
-    <main class="contenido">
+  <main class="contenido">
       <!-- Solo se crea la pantalla visible: al entrar trae datos frescos y no consulta en segundo plano -->
       <section>
         @switch (actual()) {
           @case ('metricas') { <app-dashboard></app-dashboard> }
+          @case ('reportes') { <app-dashboard seccion="reportes"></app-dashboard> }
           @case ('tickets') { <app-tickets></app-tickets> }
           @case ('comunicacion') { <app-comunicacion></app-comunicacion> }
           @case ('usuarios') { <app-identidad></app-identidad> }
         }
       </section>
-    </main>
-  </mat-tab-nav-panel>
+  </main>
 
   <app-creditos></app-creditos>
 }

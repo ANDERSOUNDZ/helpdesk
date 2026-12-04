@@ -4,11 +4,16 @@
 </div>
 
 <mat-dialog-content>
+  @if (origen.solicitante) {
+    <p class="tenue">Reportado por {{ origen.solicitante }}@if (origen.departamento) { · {{ origen.departamento }}}</p>
+  }
   <div class="formulario">
     <mat-form-field appearance="outline" class="completo">
       <mat-label>Título de la falla</mat-label>
-      <input matInput [(ngModel)]="titulo" required maxlength="200" placeholder="Resumen del incidente">
+      <input matInput #campoTitulo="ngModel" [(ngModel)]="titulo" required maxlength="200" placeholder="Resumen del incidente" autocomplete="off" [errorStateMatcher]="alInstante">
       <mat-hint align="end">{{ titulo.length }}/200</mat-hint>
+      @if (!titulo.trim()) { <mat-error>El título del incidente es obligatorio</mat-error> }
+      @else { <mat-error>Describe la falla en al menos 5 caracteres</mat-error> }
     </mat-form-field>
 
     <mat-form-field appearance="outline">
@@ -28,14 +33,14 @@
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="completo">
-      <mat-label>Descripción y detalle</mat-label>
-      <textarea matInput [(ngModel)]="descripcion" rows="4" maxlength="1000" placeholder="Información detallada del caso"></textarea>
-      <mat-hint align="end">{{ descripcion.length }}/1000</mat-hint>
+      <mat-label>Detalle de la falla</mat-label>
+      <textarea matInput [(ngModel)]="detalle" rows="4" [maxlength]="maximo" placeholder="Información detallada del caso"></textarea>
+      <mat-hint align="end">{{ detalle.length }}/{{ maximo }}</mat-hint>
     </mat-form-field>
   </div>
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cancelar()">Cancelar</button>
-  <button mat-flat-button [disabled]="!titulo.trim()" (click)="guardar()">Guardar cambios</button>
+  <button mat-flat-button class="btn-secundario" (click)="cancelar()">Cancelar</button>
+  <button mat-flat-button [disabled]="!tituloValido" (click)="guardar()">Guardar cambios</button>
 </mat-dialog-actions>

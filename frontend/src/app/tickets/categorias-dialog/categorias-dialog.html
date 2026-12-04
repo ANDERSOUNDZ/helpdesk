@@ -9,7 +9,7 @@
   <form [formGroup]="form" #formDirective="ngForm" (ngSubmit)="guardar(formDirective)" novalidate class="formulario">
     <mat-form-field appearance="outline" class="nombre">
       <mat-label>{{ editando() ? 'Editar nombre' : 'Nueva categoría' }}</mat-label>
-      <input matInput formControlName="nombre" maxlength="100" placeholder="Ej. Redes" autocomplete="off" required>
+      <input matInput formControlName="nombre" maxlength="100" placeholder="Ej. Redes" autocomplete="off" required [errorStateMatcher]="alEscribirOEnviar">
       @if (f.nombre.hasError('required') || f.nombre.hasError('vacio')) {
         <mat-error>El nombre es obligatorio</mat-error>
       }
@@ -23,14 +23,17 @@
 
     <div class="acciones-form">
       @if (editando()) {
-        <button mat-stroked-button type="button" (click)="cancelarEdicion(formDirective)">Cancelar</button>
+        <button mat-flat-button class="btn-secundario" type="button" (click)="cancelarEdicion(formDirective)">Cancelar</button>
       }
-      <button mat-flat-button type="submit" [disabled]="guardando()">{{ editando() ? 'Guardar cambios' : 'Agregar' }}</button>
+      <button mat-flat-button type="submit" [disabled]="guardando()">@if (guardando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Guardando... } @else { {{ editando() ? 'Guardar cambios' : 'Agregar' }} }</button>
     </div>
   </form>
 
   @if (error()) { <p class="caja-error" role="alert">{{ error() }}</p> }
 
+  @if (cargando()) {
+    <app-cargando texto="Cargando categorías..." [diametro]="36"></app-cargando>
+  } @else {
   <table class="lista">
     <thead>
       <tr><th>Categoría</th><th>Descripción</th><th class="col-acciones">Acciones</th></tr>
@@ -41,13 +44,15 @@
           <td class="asunto">{{ c.nombre }}</td>
           <td class="tenue">{{ c.descripcion || '—' }}</td>
           <td class="col-acciones">
-            @if (confirmandoId() === c.id) {
+            @if (eliminandoId() === c.id) {
+              <mat-spinner diameter="28" aria-label="Eliminando"></mat-spinner>
+            } @else if (confirmandoId() === c.id) {
               <span class="icono-peligro">¿Eliminar?</span>
-              <button mat-flat-button class="boton-chico boton-eliminar" (click)="eliminar(c)">Sí</button>
-              <button mat-stroked-button class="boton-chico" (click)="confirmandoId.set(null)">No</button>
+              <button mat-flat-button class="boton-chico btn-peligro" (click)="eliminar(c)">Sí</button>
+              <button mat-flat-button class="boton-chico btn-secundario" (click)="confirmandoId.set(null)">No</button>
             } @else {
-              <button mat-button class="boton-chico" (click)="editar(c)">Editar</button>
-              <button mat-button class="boton-chico boton-peligro" (click)="pedirConfirmacion(c)">Eliminar</button>
+              <button mat-flat-button class="boton-chico btn-aviso" (click)="editar(c)">Editar</button>
+              <button mat-flat-button class="boton-chico btn-peligro" (click)="pedirConfirmacion(c)">Eliminar</button>
             }
           </td>
         </tr>
@@ -56,8 +61,9 @@
       }
     </tbody>
   </table>
+  }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-  <button mat-stroked-button (click)="cerrar()">Cerrar</button>
+  <button mat-flat-button class="btn-secundario" (click)="cerrar()">Cerrar</button>
 </mat-dialog-actions>

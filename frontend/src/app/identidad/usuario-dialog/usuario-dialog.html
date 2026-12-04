@@ -1,13 +1,13 @@
 <div class="modal-cabecera">
   <span class="sobre">{{ editando ? 'Edición de cuenta' : 'Alta de personal' }}</span>
-  <h2 mat-dialog-title class="titulo">{{ editando ? 'Modificar datos del técnico #' + data.usuario!.id : 'Registrar nuevo técnico de soporte' }}</h2>
+  <h2 mat-dialog-title class="titulo">{{ editando ? 'Modificar datos del usuario #' + data.usuario!.id : 'Registrar nuevo usuario' }}</h2>
 </div>
 
 <form [formGroup]="form" (ngSubmit)="guardar()" novalidate>
   <mat-dialog-content>
     <div class="formulario">
       <mat-form-field appearance="outline">
-        <mat-label>Nombre del técnico</mat-label>
+        <mat-label>Nombre completo</mat-label>
         <input matInput formControlName="nombre" placeholder="Ej. Carlos Mendoza" maxlength="150" required autocomplete="off">
         <mat-hint align="end">{{ f.nombre.value.length }}/150</mat-hint>
         @if (f.nombre.hasError('required') || f.nombre.hasError('vacio')) {
@@ -29,7 +29,8 @@
 
       <p class="acceso">Acceso al sistema <span class="tenue">(opcional: sin usuario no puede iniciar sesión)</span></p>
 
-      <mat-form-field appearance="outline">
+      <!-- Alto dinamico: en celular la ayuda ocupa dos lineas y no debe montarse sobre la clave. -->
+      <mat-form-field appearance="outline" class="completo usuario-acceso" subscriptSizing="dynamic">
         <mat-label>Usuario de acceso</mat-label>
         <input matInput formControlName="username" placeholder="Ej. cmendoza" maxlength="60" autocomplete="off">
         <mat-hint>3 a 60: minúsculas, números, punto, guion o guion bajo</mat-hint>
@@ -43,17 +44,17 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>{{ editando ? 'Nueva clave (vacío = no cambiarla)' : 'Clave' }}</mat-label>
+        <mat-label>{{ editando ? 'Nueva clave' : 'Clave' }}</mat-label>
         <input matInput [type]="verClave() ? 'text' : 'password'" formControlName="clave" maxlength="72" autocomplete="new-password">
-        <button mat-icon-button matSuffix type="button" (click)="verClave.set(!verClave())"
+        <button mat-flat-button matSuffix class="ver-clave btn-secundario" type="button" (click)="verClave.set(!verClave())"
                 [attr.aria-label]="verClave() ? 'Ocultar clave' : 'Mostrar clave'">
-          <mat-icon>{{ verClave() ? 'visibility_off' : 'visibility' }}</mat-icon>
+          {{ verClave() ? 'Ocultar' : 'Mostrar' }}
         </button>
-        <mat-hint>Mínimo 8 caracteres</mat-hint>
+        <mat-hint>{{ editando ? 'Vacía = no cambia' : 'Mínimo 8 caracteres' }}</mat-hint>
         @if (f.clave.hasError('minlength')) {
-          <mat-error>La clave debe tener al menos 8 caracteres</mat-error>
+          <mat-error>Mínimo 8 caracteres</mat-error>
         } @else if (f.clave.hasError('claveObligatoria')) {
-          <mat-error>Escribe una clave para el usuario de acceso</mat-error>
+          <mat-error>Escribe una clave</mat-error>
         }
       </mat-form-field>
 
@@ -68,9 +69,9 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button mat-stroked-button type="button" (click)="cancelar()">Cancelar</button>
+    <button mat-flat-button class="btn-secundario" type="button" (click)="cancelar()">Cancelar</button>
     <button mat-flat-button type="submit" [disabled]="guardando()">
-      {{ guardando() ? 'Guardando...' : (editando ? 'Guardar cambios' : 'Guardar técnico') }}
+      @if (guardando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Guardando... } @else { {{ editando ? 'Guardar cambios' : 'Guardar usuario' }} }
     </button>
   </mat-dialog-actions>
 </form>

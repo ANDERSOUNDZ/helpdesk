@@ -5,9 +5,11 @@ import { MatButtonModule } from '@angular/material/button';
 export interface ConfirmarData {
   titulo: string;
   mensaje: string;
+  /** Texto del boton que confirma; por defecto "Eliminar". */
+  accion?: string;
 }
 
-/** Pide confirmacion antes de borrar algo que no se puede recuperar. */
+/** Pide confirmacion antes de una accion que no se puede deshacer. */
 @Component({
   selector: 'app-confirmar-dialog',
   standalone: true,
@@ -19,8 +21,8 @@ export interface ConfirmarData {
     </div>
     <mat-dialog-content><p class="texto">{{ data.mensaje }}</p></mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-stroked-button [mat-dialog-close]="false">Cancelar</button>
-      <button mat-flat-button class="boton-eliminar" [mat-dialog-close]="true">Eliminar</button>
+      <button mat-flat-button class="btn-secundario" [mat-dialog-close]="false">Cancelar</button>
+      <button mat-flat-button class="btn-peligro" [mat-dialog-close]="true">{{ data.accion ?? 'Eliminar' }}</button>
     </mat-dialog-actions>
   `,
   styles: `

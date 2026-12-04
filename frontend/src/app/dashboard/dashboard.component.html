@@ -1,105 +1,151 @@
 <div class="vista">
-  <div class="cabecera-vista">
-    <div>
-      <h1>Métricas de mesa de ayuda</h1>
-      <p>Indicadores operativos, cumplimiento SLA y reportes exportables.</p>
-    </div>
-    <div class="acciones">
-      <button mat-stroked-button (click)="actualizar()"><mat-icon>refresh</mat-icon> Actualizar</button>
-      @if (auth.puede('ADMINISTRADOR')) {
-        <button mat-stroked-button class="boton-peligro" (click)="resetearEstadisticas()" title="Reiniciar contadores">Reiniciar</button>
-      }
-    </div>
-  </div>
+  <app-cabecera
+    [titulo]="seccion() === 'metricas' ? 'Métricas de mesa de ayuda' : 'Reportes'"
+    [texto]="seccion() === 'metricas' ? 'Indicadores operativos y cumplimiento de plazos (SLA).' : 'Filtra los incidentes y exporta el resultado a CSV.'">
+    <button mat-flat-button class="btn-secundario" (click)="actualizar()" [disabled]="actualizando()">
+      @if (actualizando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> }
+      Actualizar
+    </button>
+    @if (seccion() === 'reportes' && auth.puede('ADMINISTRADOR')) {
+      <button mat-flat-button (click)="exportarCsv()" [disabled]="exportando()" title="Descarga los casos con los filtros aplicados">
+        @if (exportando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Exportando... } @else { Exportar CSV }
+      </button>
+    }
+  </app-cabecera>
 
   @if (cargado() && !ticketsDisponibles() && !tickets().length) {
-    <p class="caja-error aviso-servicio" role="alert">No se pudo consultar servicio-tickets: los indicadores no están disponibles por ahora.</p>
+    <p class="caja-error aviso-servicio" role="alert">No se pudo consultar servicio-tickets: los datos no están disponibles por ahora.</p>
   }
 
-  <!-- 1. Resumen operativo -->
-  <section class="bloque kpis" aria-label="Resumen operativo">
-    <div class="kpi">
-      <span class="nombre">Total de casos</span><strong>{{ kpis().total }}</strong><span class="tenue">Incidentes registrados</span>
-    </div>
-    <div class="kpi">
-      <span class="nombre">Abiertos</span><strong>{{ kpis().abiertos }}</strong><span class="tenue">Pendientes de atención</span>
-    </div>
-    <div class="kpi">
-      <span class="nombre">En progreso</span><strong class="ambar">{{ kpis().enProgreso }}</strong><span class="tenue">En atención técnica</span>
-    </div>
-    <div class="kpi">
-      <span class="nombre">Resueltos</span><strong class="verde">{{ kpis().resueltos }}</strong><span class="tenue">Finalizados por el equipo</span>
-    </div>
-    <div class="kpi">
-      <span class="nombre">Sin asignar</span><strong>{{ kpis().sinAsignar }}</strong><span class="tenue">Esperando técnico</span>
-    </div>
-    <div class="kpi">
-      <span class="nombre">Vencidos SLA</span><strong class="rojo">{{ kpis().vencidos }}</strong><span class="tenue">Pasaron su fecha límite</span>
-    </div>
-    <div class="kpi">
-      <span class="nombre">Cumplimiento SLA</span>
-      <strong>{{ kpis().cumplimientoSla === null ? '—' : (kpis().cumplimientoSla | number:'1.0-0') + '%' }}</strong>
-      <span class="tenue">{{ kpis().conLimite ? 'Sobre ' + kpis().conLimite + ' casos con plazo' : 'Aún no hay casos con plazo' }}</span>
-    </div>
-    <div class="kpi">
-      <span class="nombre">Tiempo medio de resolución</span>
-      <strong>{{ kpis().tiempoMedioHoras === null ? '—' : (kpis().tiempoMedioHoras | number:'1.0-1') + ' h' }}</strong>
-      <span class="tenue">{{ kpis().medibles ? 'Sobre ' + kpis().medibles + ' resueltos con fechas' : 'Sin resueltos con fechas aún' }}</span>
+  @if (!cargado()) {
+    <div class="bloque"><app-cargando [texto]="seccion() === 'metricas' ? 'Calculando indicadores...' : 'Preparando el reporte...'"></app-cargando></div>
+  } @else if (seccion() === 'metricas') {
+  <section class="bloque" aria-label="Resumen de casos">
+    <div class="titulo-bloque"><div><h2>Resumen de casos</h2><p class="ayuda">Cuántos incidentes hay y en qué punto está cada uno.</p></div></div>
+    <div class="kpis">
+      <div class="kpi">
+        <span class="nombre">Total de casos</span><strong>{{ kpis().total }}</strong><span class="tenue">Todos los incidentes reportados. Mide cuánto trabajo recibe la mesa.</span>
+      </div>
+      <div class="kpi">
+        <span class="nombre">Abiertos</span><strong>{{ kpis().abiertos }}</strong><span class="tenue">Reportados que todavía nadie empezó a atender.</span>
+      </div>
+      <div class="kpi">
+        <span class="nombre">En progreso</span><strong class="ambar">{{ kpis().enProgreso }}</strong><span class="tenue">Ya tienen un técnico y se están trabajando.</span>
+      </div>
+      <div class="kpi">
+        <span class="nombre">Resueltos</span><strong class="verde">{{ kpis().resueltos }}</strong><span class="tenue">El equipo técnico ya los dio por solucionados.</span>
+      </div>
     </div>
   </section>
 
-  <!-- 2. Distribucion -->
-  <section class="bloque distribuciones" aria-label="Distribución de incidentes">
-    @for (grupo of [
-      { titulo: 'Distribución por estado', barras: porEstado() },
-      { titulo: 'Distribución por prioridad', barras: porPrioridad() },
-      { titulo: 'Distribución por categoría', barras: porCategoria() }
-    ]; track grupo.titulo) {
-      <div>
-        <div class="titulo-bloque"><h3>{{ grupo.titulo }}</h3></div>
-        @for (b of grupo.barras; track b.etiqueta) {
-          <div class="fila-barra">
-            <div class="fila-barra-texto">
-              <span>{{ b.etiqueta }}</span>
-              <span class="tenue">{{ b.cantidad }} · {{ b.pct | number:'1.0-0' }}%</span>
-            </div>
-            <div class="pista"><div class="relleno" [class]="'relleno ' + b.clase" [style.width.%]="b.ancho"></div></div>
-          </div>
-        } @empty {
-          <p class="tenue">Sin datos</p>
-        }
+  <section class="grupo" aria-label="Plazos y asignación">
+    <div class="titulo-bloque"><div><h2>Plazos y asignación</h2><p class="ayuda">Cada prioridad tiene un plazo de atención (SLA): Alta 8 h, Media 24 h y Baja 72 h.</p></div></div>
+    <div class="kpis">
+      <div class="kpi">
+        <span class="nombre">Cumplimiento SLA</span><strong>{{ kpis().cumplimientoSla === null ? '—' : (kpis().cumplimientoSla | number:'1.0-0') + '%' }}</strong><span class="tenue">De cada 100 casos, cuántos van o terminaron dentro del plazo.</span>
+        <span class="base">{{ kpis().conLimite ? 'Sobre ' + kpis().conLimite + (kpis().conLimite === 1 ? ' caso con plazo' : ' casos con plazo') : 'Aún no hay casos con plazo' }}</span>
       </div>
+      <div class="kpi">
+        <span class="nombre">Vencidos SLA</span><strong class="rojo">{{ kpis().vencidos }}</strong><span class="tenue">Sin resolver y con el plazo ya cumplido. Son los más urgentes.</span>
+      </div>
+      <div class="kpi">
+        <span class="nombre">Tiempo medio de resolución</span><strong>{{ duracion(kpis().tiempoMedioHoras) }}</strong><span class="tenue">Tiempo que pasa, en promedio, desde que se reporta hasta que se resuelve.</span>
+        <span class="base">{{ kpis().medibles ? 'Sobre ' + kpis().medibles + (kpis().medibles === 1 ? ' caso resuelto' : ' casos resueltos') : 'Sin resueltos con fechas aún' }}</span>
+      </div>
+      <div class="kpi">
+        <span class="nombre">Sin asignar</span><strong>{{ kpis().sinAsignar }}</strong><span class="tenue">Casos pendientes que aún no tienen un responsable.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="grupo" aria-label="Tendencia y categorías">
+    <div class="titulo-bloque"><div><h2>Actividad de la mesa</h2><p class="ayuda">Si se crean más casos de los que se resuelven, se acumula trabajo.</p></div></div>
+    <div class="paneles">
+      <article class="panel panel-oscuro">
+        <header>
+          <div>
+            <span class="sobre">Últimos 14 días</span>
+            <h3>Casos creados y resueltos</h3>
+          </div>
+          <span class="leyenda">
+            <i class="punto creado"></i>Creados: {{ tendencia().totalCreados }}
+            <i class="punto resuelto"></i>Resueltos: {{ tendencia().totalResueltos }}
+          </span>
+        </header>
+        <div class="lienzo-grafico">
+          <div class="eje" aria-hidden="true"><span>{{ tendencia().tope }}</span><span>{{ tendencia().tope / 2 }}</span><span>0</span></div>
+          <div class="trazo">
+            <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+              <line x1="0" y1="0" x2="100" y2="0" class="guia"></line>
+              <line x1="0" y1="50" x2="100" y2="50" class="guia"></line>
+              <line x1="0" y1="100" x2="100" y2="100" class="guia"></line>
+              <polygon class="area" [attr.points]="tendencia().areaCreados"></polygon>
+              <polyline class="linea creado" [attr.points]="tendencia().lineaCreados"></polyline>
+              <polyline class="linea resuelto" [attr.points]="tendencia().lineaResueltos"></polyline>
+            </svg>
+            @for (d of tendencia().serie; track d.etiqueta) {
+              @if (d.creados) { <i class="nodo creado" [style.left.%]="d.x" [style.top.%]="d.yCreados"></i> }
+              @if (d.resueltos) { <i class="nodo resuelto" [style.left.%]="d.x" [style.top.%]="d.yResueltos"></i> }
+            }
+            <div class="dias">
+              @for (d of tendencia().serie; track d.etiqueta) {
+                <div class="dia" [title]="d.etiqueta + ': ' + d.creados + ' creados, ' + d.resueltos + ' resueltos'"><span>{{ d.etiqueta }}</span></div>
+              }
+            </div>
+            @if (!tendencia().totalCreados && !tendencia().totalResueltos) {
+              <p class="sin-movimiento">No hubo casos creados ni resueltos en estos 14 días.</p>
+            }
+          </div>
+        </div>
+      </article>
+
+      <article class="panel">
+        <header>
+          <div>
+            <span class="sobre">Tipo de falla</span>
+            <h3>Casos por categoría</h3>
+          </div>
+        </header>
+        <div class="columnas-categoria">
+          @for (b of porCategoria(); track b.etiqueta) {
+            <div class="categoria" [title]="b.etiqueta + ': ' + b.cantidad + ' casos'">
+              <strong>{{ b.cantidad }}</strong>
+              <div class="hueco"><div class="barra" [style.height.%]="b.ancho"></div></div>
+              <span>{{ b.etiqueta }}</span>
+            </div>
+          } @empty {
+            <p class="tenue">Sin datos</p>
+          }
+        </div>
+      </article>
+    </div>
+    @if (tendencia().sinFecha) {
+      <p class="tenue">{{ tendencia().sinFecha }} casos antiguos no tienen fecha de creación y no entran en la tendencia.</p>
     }
   </section>
 
-  <!-- 3. Tendencia y carga del equipo -->
-  <section class="bloque evolucion">
-    <div>
-      <div class="titulo-bloque">
-        <h3>Tendencia de los últimos 14 días</h3>
-        <span class="tenue leyenda">
-          <i class="punto creado"></i>Creados: {{ tendencia().totalCreados }}
-          <i class="punto resuelto"></i>Resueltos: {{ tendencia().totalResueltos }}
-        </span>
-      </div>
-      <div class="tarjeta grafico">
-        @for (d of tendencia().serie; track d.etiqueta) {
-          <div class="dia" [title]="d.etiqueta + ': ' + d.creados + ' creados, ' + d.resueltos + ' resueltos'">
-            <div class="columnas">
-              <div class="columna creado" [style.height.%]="d.altoCreados"></div>
-              <div class="columna resuelto" [style.height.%]="d.altoResueltos"></div>
-            </div>
-            <span>{{ d.etiqueta }}</span>
+  <section class="grupo" aria-label="Distribución de incidentes">
+    <div class="titulo-bloque"><div><h2>Distribución de incidentes</h2><p class="ayuda">Cómo se reparten los casos, para ver dónde se concentran los problemas.</p></div></div>
+    <div class="distribuciones">
+      @for (grupo of anillos(); track grupo.titulo) {
+        <article class="panel">
+          <header><div><span class="sobre">{{ grupo.ayuda }}</span><h3>{{ grupo.titulo }}</h3></div></header>
+          <div class="anillo-fila">
+            <div class="anillo" [style.background]="grupo.fondo" aria-hidden="true"><div><strong>{{ grupo.total }}</strong><span>casos</span></div></div>
+            <ul>
+              @for (b of grupo.barras; track b.etiqueta) {
+                <li><i [class]="b.clase"></i><span>{{ b.etiqueta }}</span><strong>{{ b.cantidad }}</strong><em>{{ b.pct | number:'1.0-0' }}%</em></li>
+              }
+            </ul>
           </div>
-        }
-      </div>
-      @if (tendencia().sinFecha) {
-        <p class="tenue">{{ tendencia().sinFecha }} casos antiguos no tienen fecha de creación y no entran en la tendencia.</p>
+        </article>
       }
     </div>
+  </section>
 
-    <div>
-      <div class="titulo-bloque"><h3>Carga por técnico</h3></div>
+  <section class="grupo carga" aria-label="Carga por técnico">
+    <div class="titulo-bloque"><div><h2>Carga por técnico</h2><p class="ayuda">Cuántos casos tiene cada técnico, para repartir bien el trabajo.</p></div></div>
+    <div class="tarjeta tarjeta-tabla">
       <div class="tabla-scroll">
         <table mat-table [dataSource]="cargaTecnicos()" class="tabla">
           <ng-container matColumnDef="tecnico">
@@ -118,27 +164,50 @@
             <th mat-header-cell *matHeaderCellDef>Resueltos</th>
             <td mat-cell *matCellDef="let f" class="verde">{{ f.resueltos }}</td>
           </ng-container>
+          <ng-container matColumnDef="avance">
+            <th mat-header-cell *matHeaderCellDef>Avance</th>
+            <td mat-cell *matCellDef="let f">
+              <div class="avance"><div class="pista"><div class="relleno barra-resuelto" [style.width.%]="(f.resueltos / f.asignados) * 100"></div></div><span>{{ (f.resueltos / f.asignados) * 100 | number:'1.0-0' }}%</span></div>
+            </td>
+          </ng-container>
           <tr mat-header-row *matHeaderRowDef="columnasCarga"></tr>
           <tr mat-row *matRowDef="let row; columns: columnasCarga;"></tr>
           <tr class="mat-row" *matNoDataRow>
-            <td class="mat-cell sin-datos" colspan="4">Aún no hay casos asignados a técnicos.</td>
+            <td class="mat-cell sin-datos" colspan="5">Aún no hay casos asignados a técnicos.</td>
           </tr>
         </table>
       </div>
     </div>
   </section>
 
-  <!-- 4. Tabla de reportes -->
-  <section class="bloque">
+  <!-- Contadores que lleva servicio-estadisticas con los eventos de tickets -->
+  <section class="grupo" aria-label="Contadores del servicio de estadísticas">
     <div class="titulo-bloque">
-      <h2>Tabla de reportes</h2>
-      <span class="tenue">Mostrando {{ visibles().length }} de {{ filtrados().length }} casos (total {{ tickets().length }})</span>
+      <div>
+        <h2>Contadores en vivo</h2>
+        <p class="ayuda">El mismo conteo por estado, llevado aparte por el servicio de estadísticas con cada cambio de los tickets. «Reiniciar» lo pone en cero.</p>
+      </div>
+      @if (auth.puede('ADMINISTRADOR')) {
+        <button mat-flat-button class="btn-peligro" (click)="resetearEstadisticas()" [disabled]="reiniciando()" title="Reiniciar contadores">
+          @if (reiniciando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Reiniciando... } @else { Reiniciar }
+        </button>
+      }
     </div>
-
+    @if (contadores(); as c) {
+      <div class="kpis contadores">
+        <div class="kpi"><span class="nombre">Abiertos</span><strong>{{ c.abiertos }}</strong><span class="tenue">Esperan atención.</span></div>
+        <div class="kpi"><span class="nombre">En progreso</span><strong class="ambar">{{ c.enProgreso }}</strong><span class="tenue">Se están trabajando.</span></div>
+        <div class="kpi"><span class="nombre">Resueltos</span><strong class="verde">{{ c.resueltos }}</strong><span class="tenue">Ya solucionados.</span></div>
+      </div>
+    } @else {
+      <p class="tenue">servicio-estadisticas no responde por ahora.</p>
+    }
+  </section>
+  } @else {
+  <section class="reporte" aria-label="Reporte de incidentes">
     <div class="filtros">
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="filtro-texto">
         <mat-label>Buscar por número, asunto o detalle</mat-label>
-        <mat-icon matPrefix>search</mat-icon>
         <input matInput [ngModel]="texto()" (ngModelChange)="cambiarTexto($event)" autocomplete="off">
       </mat-form-field>
 
@@ -179,20 +248,16 @@
       </mat-form-field>
     </div>
 
-    <div class="barra-exportar">
+    <div class="barra-reporte">
       <mat-checkbox [checked]="soloVencidos()" (change)="cambiarVencidos($event.checked)">Solo vencidos</mat-checkbox>
       <div class="acciones">
-        <button mat-stroked-button (click)="limpiarFiltros()" [disabled]="!hayFiltros()">Limpiar filtros</button>
-        @if (auth.puede('ADMINISTRADOR')) {
-          <button mat-flat-button (click)="exportarCsv()" [disabled]="exportando()" title="Descarga los casos con los filtros aplicados">
-            {{ exportando() ? 'Exportando...' : 'Exportar CSV' }}
-          </button>
-        }
+        <span class="tenue">Mostrando {{ visibles().length }} de {{ filtrados().length }} casos (total {{ tickets().length }})</span>
+        <button mat-flat-button class="btn-secundario" (click)="limpiarFiltros()" [disabled]="!hayFiltros()">Limpiar filtros</button>
       </div>
     </div>
 
     <div class="tabla-scroll">
-      <table mat-table [dataSource]="visibles()" [trackBy]="trackPorId" class="tabla">
+      <table mat-table [dataSource]="visibles()" [trackBy]="trackPorId" class="tabla tabla-tarjetas">
         <ng-container matColumnDef="id">
           <th mat-header-cell *matHeaderCellDef class="col-id">#ID</th>
           <td mat-cell *matCellDef="let t" class="col-id">#{{ t.id }}</td>
@@ -208,8 +273,8 @@
         </ng-container>
 
         <ng-container matColumnDef="solicitante">
-          <th mat-header-cell *matHeaderCellDef>Solicitante y área</th>
-          <td mat-cell *matCellDef="let t">
+          <th mat-header-cell *matHeaderCellDef>Solicitante</th>
+          <td mat-cell data-etiqueta="Solicitante" *matCellDef="let t">
             @let p = partes(t.descripcion);
             {{ p.solicitante || 'Usuario general' }}
             @if (p.departamento) { <span class="sub">{{ p.departamento }}</span> }
@@ -218,32 +283,34 @@
 
         <ng-container matColumnDef="categoria">
           <th mat-header-cell *matHeaderCellDef>Categoría</th>
-          <td mat-cell *matCellDef="let t">{{ nombreCategoria(t.categoriaId) }}</td>
+          <td mat-cell data-etiqueta="Categoría" *matCellDef="let t">{{ nombreCategoria(t.categoriaId) }}</td>
         </ng-container>
 
         <ng-container matColumnDef="prioridad">
           <th mat-header-cell *matHeaderCellDef>Prioridad</th>
-          <td mat-cell *matCellDef="let t"><span [class]="'pill pill-' + t.prioridad?.toLowerCase()">{{ etiquetaPrioridad(t.prioridad) }}</span></td>
+          <td mat-cell data-etiqueta="Prioridad" *matCellDef="let t"><span [class]="'pill pill-' + t.prioridad?.toLowerCase()">{{ etiquetaPrioridad(t.prioridad) }}</span></td>
         </ng-container>
 
         <ng-container matColumnDef="estado">
           <th mat-header-cell *matHeaderCellDef>Estado</th>
-          <td mat-cell *matCellDef="let t"><span [class]="'pill pill-' + t.estado?.toLowerCase()">{{ etiquetaEstado(t.estado) }}</span></td>
+          <td mat-cell data-etiqueta="Estado" *matCellDef="let t"><span [class]="'pill pill-' + t.estado?.toLowerCase()">{{ etiquetaEstado(t.estado) }}</span></td>
         </ng-container>
 
         <ng-container matColumnDef="tecnico">
           <th mat-header-cell *matHeaderCellDef>Técnico a cargo</th>
-          <td mat-cell *matCellDef="let t" [class.tenue]="!t.tecnicoId">{{ getNombreUsuario(t.tecnicoId) }}</td>
+          <td mat-cell data-etiqueta="Técnico" *matCellDef="let t" [class.tenue]="!t.tecnicoId">{{ getNombreUsuario(t.tecnicoId) }}</td>
         </ng-container>
 
         <ng-container matColumnDef="creado">
           <th mat-header-cell *matHeaderCellDef>Creado</th>
-          <td mat-cell *matCellDef="let t">{{ t.creadoEn ? (t.creadoEn | date:'dd/MM/yy HH:mm') : '—' }}</td>
+          <td mat-cell data-etiqueta="Creado" *matCellDef="let t">
+            @if (t.creadoEn) { {{ t.creadoEn | date:'dd/MM/yy' }} <span class="sub">{{ t.creadoEn | date:'HH:mm' }}</span> } @else { — }
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="sla">
           <th mat-header-cell *matHeaderCellDef>SLA</th>
-          <td mat-cell *matCellDef="let t">
+          <td mat-cell data-etiqueta="SLA" *matCellDef="let t">
             @switch (estadoSla(t)) {
               @case ('vencido') { <span class="pill pill-vencido">Vencido</span> }
               @case ('plazo') { <span class="pill pill-plazo">En plazo</span> }
@@ -273,4 +340,5 @@
       aria-label="Paginación del reporte de incidentes">
     </mat-paginator>
   </section>
+  }
 </div>

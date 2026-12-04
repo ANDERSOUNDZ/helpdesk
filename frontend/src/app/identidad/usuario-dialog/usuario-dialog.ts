@@ -1,3 +1,4 @@
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { Component, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
@@ -6,7 +7,6 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { HelpdeskService } from '../../services/helpdesk.service';
 import { Usuario } from '../../models/helpdesk.model';
 
@@ -28,7 +28,7 @@ function noVacio(control: AbstractControl): ValidationErrors | null {
 @Component({
   selector: 'app-usuario-dialog',
   standalone: true,
-  imports: [
+  imports: [MatProgressSpinnerModule, 
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,
@@ -36,7 +36,6 @@ function noVacio(control: AbstractControl): ValidationErrors | null {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
-    MatIconModule
   ],
   templateUrl: './usuario-dialog.html',
   styleUrl: './usuario-dialog.scss',
