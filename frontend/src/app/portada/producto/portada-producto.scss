@@ -1,0 +1,24 @@
+:host { display: block; }
+
+.etapas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 20px; }
+.etapas app-medio { aspect-ratio: 4 / 3; }
+.etapas h3 { margin: 18px 0 8px; }
+.etapas p { margin: 0; color: var(--gris); line-height: 1.55; }
+
+.cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding: 32px; border: 1px solid var(--borde); border-radius: 10px; }
+.lado { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 40px; }
+.opciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.opciones button { padding: 10px 18px; border: 1px solid var(--borde); border-radius: 999px; background: #fff; color: var(--tinta); font: inherit; font-size: 0.8125rem; cursor: pointer; }
+.opciones button.activa { border-color: var(--primario); background: var(--primario); color: #fff; }
+.cifra strong { display: block; font-size: clamp(3.5rem, 8vw, 6rem); font-weight: 400; letter-spacing: -0.03em; line-height: 1; }
+.cifra p { max-width: 360px; margin: 20px 0 0; font-size: 1.05rem; line-height: 1.55; }
+.cuerpo app-medio { aspect-ratio: 16 / 11; }
+.nota { display: inline-block; margin: 10px 0 0; padding: 6px 10px; border: 1px solid var(--borde); border-radius: 10px; color: var(--gris); font-size: 0.8125rem; }
+
+@media (max-width: 900px) {
+  .etapas { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .cuerpo { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 14px; }
+  .lado { gap: 28px; }
+  .opciones { flex-wrap: nowrap; gap: 4px; }
+  .opciones button { padding: 10px 8px; font-size: 0.75rem; white-space: nowrap; }
+}

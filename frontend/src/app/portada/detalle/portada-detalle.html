@@ -1,0 +1,59 @@
+<section class="contenedor seccion" id="perfiles">
+  <div class="encabezado">
+    <div>
+      <h2 class="titulo">Una vista para cada perfil</h2>
+      <p class="bajada">Solicitantes, técnicos y administradores entran al mismo sistema y encuentran solo lo que necesitan.</p>
+    </div>
+    <button mat-flat-button type="button" (click)="irAlAcceso()">Ingresar al sistema</button>
+  </div>
+  <ul class="perfiles">
+    @for (p of perfiles; track p.nombre) {
+      <li>
+        <div class="muestra"><img [src]="p.imagen" [alt]="p.alt" loading="lazy"></div>
+        <span class="rotulo">{{ p.nombre }}</span>
+        <h3>{{ p.titulo }}</h3>
+        <p>{{ p.texto }}</p>
+      </li>
+    }
+  </ul>
+</section>
+
+<section class="contenedor seccion">
+  <div class="encabezado">
+    <div>
+      <h2 class="titulo">Métricas y reportes</h2>
+      <p class="bajada">Cumplimiento de plazos, distribución de casos, carga por técnico y exportación a CSV.</p>
+    </div>
+  </div>
+  <figure class="lienzo">
+    <img src="portada/metricas.webp" loading="lazy" alt="Panel de métricas con totales, cumplimiento de plazos y distribución de casos">
+  </figure>
+</section>
+
+<section class="contenedor seccion" id="plataforma">
+  <span class="rotulo">Plataforma</span>
+  <h2 class="titulo">Control y trazabilidad en cada incidente</h2>
+  <ul class="garantias">
+    @for (g of garantias; track g.titulo) {
+      <li><h3>{{ g.titulo }}</h3><p>{{ g.texto }}</p></li>
+    }
+  </ul>
+
+  <div class="arquitectura">
+    <div>
+      <h3>Servicios independientes, una sola entrada</h3>
+      <p>Identidad, tickets, comunicación y estadísticas funcionan por separado detrás de una única puerta de enlace y se notifican los cambios mediante mensajería.</p>
+    </div>
+    <app-medio video="media/video-23282.mp4" imagen="media/foto-23282.jpg"></app-medio>
+  </div>
+</section>
+
+<section class="contenedor seccion">
+  <div class="cierre">
+    <app-medio imagen="media/foto-4603.jpg"></app-medio>
+    <div>
+      <h2 class="titulo">Ordena el soporte de tu organización</h2>
+      <button mat-flat-button type="button" (click)="irAlAcceso()">Iniciar sesión</button>
+    </div>
+  </div>
+</section>

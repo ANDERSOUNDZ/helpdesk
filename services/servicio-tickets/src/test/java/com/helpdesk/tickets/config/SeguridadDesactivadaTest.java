@@ -27,6 +27,9 @@ class SeguridadDesactivadaTest {
     private MockMvc mvc;
 
     @MockitoBean
+    private ValidadorTecnico validadorTecnico;
+
+    @MockitoBean
     private TicketService ticketService;
 
     @MockitoBean

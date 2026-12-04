@@ -1,51 +1,49 @@
 {
   "/tickets": {
-    "target": "http://localhost:8080",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/resumen": {
-    "target": "http://localhost:8082",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/estadisticas": {
-    "target": "http://localhost:8082",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/usuarios": {
-    "target": "http://localhost:8083",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/auth": {
-    "target": "http://localhost:8083",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/comentarios": {
-    "target": "http://localhost:8084",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/notificaciones": {
-    "target": "http://localhost:8084",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/adjuntos": {
-    "target": "http://localhost:8084",
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/tickets": "/api/tickets" },
     "secure": false,
     "changeOrigin": true
   },
   "/categorias": {
-    "target": "http://localhost:8080",
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/categorias": "/api/categorias" },
     "secure": false,
     "changeOrigin": true
   },
-  "/encuestas": {
-    "target": "http://localhost:8084",
+  "/resumen": {
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/resumen": "/api/resumen" },
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/estadisticas": {
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/estadisticas": "/api/estadisticas" },
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/usuarios": {
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/usuarios": "/api/usuarios" },
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/auth": {
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/auth": "/api/auth" },
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/comentarios": {
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/comentarios": "/api/comentarios" },
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/notificaciones": {
+    "target": "http://localhost:8000",
+    "pathRewrite": { "^/notificaciones": "/api/notificaciones" },
     "secure": false,
     "changeOrigin": true
   }

@@ -6,9 +6,12 @@ import com.helpdesk.estadisticas.model.TicketEstadoCambiado;
 import com.helpdesk.estadisticas.repository.ContadorEstadoRepository;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class EstadisticasService {
@@ -36,13 +39,13 @@ public class EstadisticasService {
     }
 
     public ContadorEstado obtenerPorEstado(String estado) {
-        String estadoNorm = estado.toUpperCase();
+        String estadoNorm = exigirEstado(estado);
         return contadores.findById(estadoNorm)
                 .orElse(new ContadorEstado(estadoNorm, 0));
     }
 
     public synchronized ContadorEstado ajustarContador(String estado, int cantidad) {
-        String estadoNorm = estado.toUpperCase();
+        String estadoNorm = exigirEstado(estado);
         ContadorEstado contador = contadores.findById(estadoNorm).orElse(new ContadorEstado(estadoNorm, 0));
         contador.setCantidad(Math.max(0, cantidad));
         return contadores.save(contador);
@@ -54,6 +57,16 @@ public class EstadisticasService {
         }
     }
 
+    /** Solo existen los estados del ticket: no se crean contadores inventados. */
+    private String exigirEstado(String estado) {
+        String normalizado = estado == null ? "" : estado.trim().toUpperCase(Locale.ROOT);
+        if (!ESTADOS.contains(normalizado)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El estado debe ser ABIERTO, EN_PROGRESO o RESUELTO");
+        }
+        return normalizado;
+    }
+
     private int cantidad(String estado) {
         return contadores.findById(estado).map(ContadorEstado::getCantidad).orElse(0);
     }
@@ -63,7 +76,8 @@ public class EstadisticasService {
             return;
         }
         ContadorEstado contador = contadores.findById(estado).orElse(new ContadorEstado(estado, 0));
-        contador.setCantidad(contador.getCantidad() + cambio);
+        // Nunca negativo: si llega un cambio de estado cuyo origen no se conto (aviso previo perdido), se queda en 0.
+        contador.setCantidad(Math.max(0, contador.getCantidad() + cambio));
         contadores.save(contador);
     }
 }

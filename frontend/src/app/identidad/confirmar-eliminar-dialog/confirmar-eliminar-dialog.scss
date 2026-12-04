@@ -1,14 +1,3 @@
-.contenido-modal {
-  min-width: 340px;
-  max-width: 440px;
-
-  p {
-    margin: 0 0 10px;
-    line-height: 1.4;
-  }
-
-  .aviso {
-    color: #e65100;
-    font-size: 0.9rem;
-  }
-}
+.titulo { padding: 0; margin: 4px 0 0; }
+.titulo::before { display: none; }
+.texto { font-size: 0.875rem; line-height: 1.6; }

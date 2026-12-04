@@ -52,6 +52,8 @@ public class SeguridadConfig {
                                 .hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.PUT, "/estadisticas/estados/*").hasRole("ADMINISTRADOR")
                         .requestMatchers(HttpMethod.DELETE, "/estadisticas/reset").hasRole("ADMINISTRADOR")
+                        // Los eventos llegan por el bus; a mano solo los puede simular el administrador.
+                        .requestMatchers(HttpMethod.POST, "/eventos/**").hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(recurso -> recurso.jwt(jwt -> jwt
                         .decoder(decodificador(secreto))

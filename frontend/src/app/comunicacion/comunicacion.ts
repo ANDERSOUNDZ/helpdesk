@@ -1,99 +1,91 @@
+import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { Cargando } from '../shared/cargando';
 import { Component, OnInit, OnDestroy, inject, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { MatCardModule } from '@angular/material/card';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatDividerModule } from '@angular/material/divider';
-import { MatChipsModule } from '@angular/material/chips';
-import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { Subject, Subscription, forkJoin, interval, of } from 'rxjs';
-import { catchError, debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { Avisos } from '../shared/avisos';
+import { Subject, Subscription, interval } from 'rxjs';
+import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { HelpdeskService } from '../services/helpdesk.service';
 import { AuthService } from '../auth/auth.service';
 import {
-  Ticket, Comentario, Notificacion, Usuario, EncuestaSatisfaccion,
-  ResumenEncuestas, Adjunto, ContadorNotificaciones, TipoNotificacion
+  Ticket, Comentario, Notificacion, Usuario, EstadoTicket,
+  ContadorNotificaciones, TipoNotificacion
 } from '../models/helpdesk.model';
+import { etiquetaRol } from '../shared/etiquetas';
+import { destinatarioDe, puedeEscribirEn } from '../shared/bitacora';
+import { MatDialog } from '@angular/material/dialog';
+import { ConfirmarDialog } from '../shared/confirmar-dialog';
+import { DetalleDialog } from '../tickets/detalle-dialog/detalle-dialog';
+import { Cabecera } from '../shared/cabecera';
+
+type SeccionBitacora = 'EN_CURSO' | 'RESUELTOS';
 
 @Component({
   selector: 'app-comunicacion',
   standalone: true,
-  imports: [
+  imports: [Cabecera, MatProgressSpinnerModule, Cargando, 
     CommonModule,
     FormsModule,
-    MatCardModule,
+    MatButtonToggleModule,
     MatButtonModule,
-    MatIconModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
-    MatDividerModule,
-    MatChipsModule,
-    MatSnackBarModule
   ],
   templateUrl: './comunicacion.html',
   styleUrl: './comunicacion.scss',
 })
 export class Comunicacion implements OnInit, OnDestroy {
   private helpdeskService = inject(HelpdeskService);
-  private snackBar = inject(MatSnackBar);
+  private avisos = inject(Avisos);
   private cdr = inject(ChangeDetectorRef);
+  private dialog = inject(MatDialog);
   private autoRefreshSub?: Subscription;
   private busquedaSub?: Subscription;
   private busqueda$ = new Subject<string>();
   readonly auth = inject(AuthService);
 
+  readonly etiquetaRol = etiquetaRol;
+
   tickets: Ticket[] = [];
   usuarios: Usuario[] = [];
   comentarios: Comentario[] = [];
   notificaciones: Notificacion[] = [];
-  adjuntosPorComentario: Record<number, Adjunto[]> = {};
 
   contador: ContadorNotificaciones = { total: 0, noLeidas: 0 };
-  resumenEncuestas: ResumenEncuestas = {
-    totalEncuestas: 0,
-    respondidas: 0,
-    pendientes: 0,
-    promedio: 0,
-    distribucion: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }
-  };
-  encuestaSeleccionada?: EncuestaSatisfaccion;
-  encuestaPuntuacion = 0;
-  encuestaComentario = '';
 
   usuarioActualId?: number;
   nuevoComentarioTicketId?: number;
   nuevoComentarioTexto = '';
-  archivosSeleccionados: File[] = [];
 
   filtroTicketId: number | null = null;
+  seccion: SeccionBitacora = 'EN_CURSO';
   busqueda = '';
   pagina = 0;
   tamanoPagina = 10;
   totalComentarios = 0;
   totalPaginas = 0;
 
-  filtroNotifTipo: TipoNotificacion | '' = '';
-  filtroNotifTicketId: number | null = null;
-  filtroNotifLeida: '' | 'true' | 'false' = '';
-
-  cargandoComentarios = false;
+  /** Esperas visibles: la consulta que pide el usuario (no el refresco automatico). */
+  consultando = true;
+  cargandoAvisos = true;
+  marcando = false;
+  borrando?: number;
   enviandoComentario = false;
-  enviandoEncuesta = false;
-  estrellas = [1, 2, 3, 4, 5];
 
   ngOnInit(): void {
-    this.usuarioActualId = this.leerUsuarioGuardado();
+    // Con sesion iniciada manda el usuario del token; lo guardado solo sirve con el login apagado.
+    this.usuarioActualId = this.auth.usuario()?.id ?? this.leerUsuarioGuardado();
     this.cargarUsuarios();
     this.cargarTickets();
-    this.cargarComentarios();
     this.cargarNotificaciones();
     this.cargarContador();
-    this.cargarResumenEncuestas();
 
     this.busquedaSub = this.busqueda$.pipe(
       debounceTime(300),
@@ -101,14 +93,14 @@ export class Comunicacion implements OnInit, OnDestroy {
     ).subscribe(valor => {
       this.busqueda = valor;
       this.pagina = 0;
-      this.cargarComentarios();
+      this.consultar();
+      this.cdr.markForCheck();
     });
 
     this.autoRefreshSub = interval(8000).subscribe(() => {
-      this.cargarComentarios();
+      this.cargarTickets();
       this.cargarNotificaciones();
       this.cargarContador();
-      this.cargarResumenEncuestas();
     });
   }
 
@@ -116,6 +108,11 @@ export class Comunicacion implements OnInit, OnDestroy {
     this.autoRefreshSub?.unsubscribe();
     this.busquedaSub?.unsubscribe();
     this.busqueda$.complete();
+  }
+
+  /** El solicitante no tiene bitacora general: ve sus avisos y abre las notas de cada ticket suyo. */
+  get soloAvisos(): boolean {
+    return this.auth.usuario()?.rol === 'SOLICITANTE';
   }
 
   get usuarioActual(): Usuario | undefined {
@@ -130,12 +127,27 @@ export class Comunicacion implements OnInit, OnDestroy {
     return this.tickets.find(t => t.id === this.nuevoComentarioTicketId);
   }
 
-  get ticketParaEncuesta(): Ticket | undefined {
-    return this.tickets.find(t => t.id === this.filtroTicketId);
+  get ticketsActivos(): Ticket[] {
+    return this.tickets.filter(t => t.estado !== 'RESUELTO');
   }
 
-  get puedeResponderEncuesta(): boolean {
-    return !!this.encuestaSeleccionada && !this.encuestaSeleccionada.respondida;
+  get ticketsResueltos(): Ticket[] {
+    return this.tickets.filter(t => t.estado === 'RESUELTO');
+  }
+
+  /** Tickets en curso en los que este usuario puede escribir. */
+  get ticketsParaEscribir(): Ticket[] {
+    return this.ticketsActivos.filter(t => puedeEscribirEn(t, this.auth.usuario()));
+  }
+
+  get ticketsSeccion(): Ticket[] {
+    return this.seccion === 'RESUELTOS' ? this.ticketsResueltos : this.ticketsActivos;
+  }
+
+  get idsTicketsSeccion(): number[] {
+    return this.ticketsSeccion
+      .map(t => t.id)
+      .filter((id): id is number => id !== undefined);
   }
 
   leerUsuarioGuardado(): number | undefined {
@@ -149,20 +161,25 @@ export class Comunicacion implements OnInit, OnDestroy {
       next: (res) => {
         this.usuarios = [...res];
         const existe = res.some(u => u.id === this.usuarioActualId);
-        if (!existe) {
+        if (!existe && !this.auth.usuario()) {
           const preferido = res.find(u => u.rol === 'TECNICO') ?? res[0];
           this.usuarioActualId = preferido?.id;
         }
-        if (this.usuarioActualId) {
+        if (this.usuarioActualId && !this.auth.usuario()) {
           const actual = res.find(u => u.id === this.usuarioActualId);
           localStorage.setItem('helpdesk.usuarioActualId', String(this.usuarioActualId));
           localStorage.setItem('helpdesk.usuarioActualNombre', actual?.nombre ?? '');
         }
+        if (!this.usuarioActualId) this.cargandoAvisos = false;
         this.cargarNotificaciones();
         this.cargarContador();
         this.cdr.markForCheck();
       },
-      error: () => console.warn('Usuarios no disponibles para la comunicacion')
+      error: () => {
+        this.cargandoAvisos = false;
+        this.cdr.markForCheck();
+        console.warn('Usuarios no disponibles para la comunicacion');
+      }
     });
   }
 
@@ -170,23 +187,41 @@ export class Comunicacion implements OnInit, OnDestroy {
     this.helpdeskService.getTickets().subscribe({
       next: (res) => {
         this.tickets = [...res];
-        if (res.length > 0 && !this.nuevoComentarioTicketId) {
-          this.nuevoComentarioTicketId = res[0].id;
+
+        if (this.soloAvisos) {
+          this.consultando = false;
+          this.cdr.markForCheck();
+          return;
         }
+
+        const activos = this.ticketsParaEscribir;
+        if (this.nuevoComentarioTicketId && !activos.some(t => t.id === this.nuevoComentarioTicketId)) {
+          this.nuevoComentarioTicketId = undefined;
+        }
+        if (!this.nuevoComentarioTicketId && activos.length > 0) {
+          this.nuevoComentarioTicketId = activos[0].id;
+        }
+
         if (this.filtroTicketId && !res.some(t => t.id === this.filtroTicketId)) {
           this.filtroTicketId = null;
         }
-        this.cargarEncuesta(this.filtroTicketId);
+
+        this.cargarComentarios();
         this.cdr.markForCheck();
       },
-      error: () => console.warn('Tickets no disponibles para comentarios')
+      error: () => {
+        this.consultando = false;
+        this.cdr.markForCheck();
+        console.warn('Tickets no disponibles para comentarios');
+      }
     });
   }
 
   cargarComentarios(): void {
-    this.cargandoComentarios = true;
+    const ids = this.idsTicketsSeccion;
     this.helpdeskService.getComentariosPaginados({
       ticketId: this.filtroTicketId,
+      ticketIds: this.filtroTicketId ? undefined : (ids.length ? ids : [-1]),
       q: this.busqueda,
       page: this.pagina,
       size: this.tamanoPagina
@@ -196,48 +231,36 @@ export class Comunicacion implements OnInit, OnDestroy {
         this.totalComentarios = res.totalElements;
         this.totalPaginas = res.totalPages;
         this.pagina = res.page;
-        this.cargandoComentarios = false;
-        this.cargarAdjuntosVisibles();
+        this.consultando = false;
         this.cdr.markForCheck();
       },
       error: () => {
-        this.cargandoComentarios = false;
-        this.snackBar.open('Servicio de comunicacion no disponible', 'Cerrar', { duration: 3000 });
-      }
-    });
-  }
-
-  cargarAdjuntosVisibles(): void {
-    const conId = this.comentarios.filter(c => !!c.id);
-    if (conId.length === 0) {
-      this.adjuntosPorComentario = {};
-      return;
-    }
-    const peticiones = conId.map(c => this.helpdeskService.getAdjuntos(c.id!)
-      .pipe(catchError(() => of([] as Adjunto[]))));
-    forkJoin(peticiones).subscribe({
-      next: (respuestas) => {
-        const mapa: Record<number, Adjunto[]> = {};
-        conId.forEach((c, indice) => mapa[c.id!] = respuestas[indice] ?? []);
-        this.adjuntosPorComentario = mapa;
+        this.consultando = false;
         this.cdr.markForCheck();
+        this.avisos.error('Servicio de comunicación no disponible');
       }
     });
   }
 
   cargarNotificaciones(): void {
-    const filtros = {
-      usuarioId: this.usuarioActualId ?? null,
-      tipo: this.filtroNotifTipo || null,
-      ticketId: this.filtroNotifTicketId,
-      leida: this.filtroNotifLeida === '' ? null : this.filtroNotifLeida === 'true'
-    };
-    this.helpdeskService.getNotificaciones(filtros).subscribe({
+    if (!this.usuarioActualId) {
+      this.notificaciones = [];
+      return;
+    }
+    this.helpdeskService.getNotificaciones(this.usuarioActualId).subscribe({
       next: (res) => {
-        this.notificaciones = [...res];
+        this.notificaciones = [...res].sort((a, b) => {
+          const pendientes = Number(a.leida) - Number(b.leida);
+          return pendientes !== 0 ? pendientes : (b.id ?? 0) - (a.id ?? 0);
+        });
+        this.cargandoAvisos = false;
         this.cdr.markForCheck();
       },
-      error: () => console.warn('Notificaciones no disponibles')
+      error: () => {
+        this.cargandoAvisos = false;
+        this.cdr.markForCheck();
+        console.warn('Notificaciones no disponibles');
+      }
     });
   }
 
@@ -252,37 +275,6 @@ export class Comunicacion implements OnInit, OnDestroy {
     });
   }
 
-  cargarResumenEncuestas(): void {
-    this.helpdeskService.getResumenEncuestas().subscribe({
-      next: (res) => {
-        this.resumenEncuestas = res;
-        this.cdr.markForCheck();
-      },
-      error: () => console.warn('Resumen de encuestas no disponible')
-    });
-  }
-
-  cargarEncuesta(ticketId: number | null | undefined): void {
-    if (!ticketId) {
-      this.encuestaSeleccionada = undefined;
-      return;
-    }
-    this.helpdeskService.getEncuesta(ticketId).subscribe({
-      next: (res) => {
-        this.encuestaSeleccionada = res;
-        this.encuestaPuntuacion = res.puntuacion ?? 0;
-        this.encuestaComentario = res.comentario ?? '';
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        this.encuestaSeleccionada = undefined;
-        this.encuestaPuntuacion = 0;
-        this.encuestaComentario = '';
-        this.cdr.markForCheck();
-      }
-    });
-  }
-
   cambiarUsuario(usuarioId: number): void {
     this.usuarioActualId = usuarioId;
     const usuario = this.usuarios.find(u => u.id === usuarioId);
@@ -292,11 +284,18 @@ export class Comunicacion implements OnInit, OnDestroy {
     this.cargarContador();
   }
 
-  onFiltroTicketChange(ticketId: number | null): void {
-    this.filtroTicketId = ticketId;
+  cambiarSeccion(seccion: SeccionBitacora): void {
+    if (this.seccion === seccion && !this.filtroTicketId) return;
+    this.seccion = seccion;
+    this.filtroTicketId = null;
     this.pagina = 0;
-    this.cargarComentarios();
-    this.cargarEncuesta(ticketId);
+    this.consultar();
+  }
+
+  limpiarFiltroTicket(): void {
+    this.filtroTicketId = null;
+    this.pagina = 0;
+    this.consultar();
   }
 
   onBusquedaChange(valor: string): void {
@@ -305,40 +304,40 @@ export class Comunicacion implements OnInit, OnDestroy {
 
   onTamanoPaginaChange(): void {
     this.pagina = 0;
-    this.cargarComentarios();
+    this.consultar();
   }
 
   cambiarPagina(delta: number): void {
     const siguiente = this.pagina + delta;
     if (siguiente < 0 || siguiente >= this.totalPaginas) return;
     this.pagina = siguiente;
+    this.consultar();
+  }
+
+  /** Consulta pedida por el usuario: muestra el spinner mientras llega. */
+  private consultar(): void {
+    this.consultando = true;
     this.cargarComentarios();
+  }
+
+  actualizar(): void {
+    this.consultando = true;
+    this.cargarDatos();
   }
 
   cargarDatos(): void {
     this.cargarTickets();
-    this.cargarComentarios();
     this.cargarNotificaciones();
     this.cargarContador();
-    this.cargarResumenEncuestas();
-  }
-
-  determinarDestinatario(ticket: Ticket | undefined, autorId: number): number | null {
-    if (!ticket) return null;
-    if (ticket.solicitanteId === autorId) return ticket.tecnicoId ?? null;
-    if (ticket.tecnicoId === autorId) return ticket.solicitanteId;
-    return this.usuarioActual?.rol === 'SOLICITANTE'
-      ? (ticket.tecnicoId ?? null)
-      : ticket.solicitanteId;
   }
 
   agregarComentario(): void {
     if (!this.nuevoComentarioTexto.trim()) {
-      this.snackBar.open('El comentario no puede estar vacio', 'Cerrar', { duration: 3000 });
+      this.avisos.error('El comentario no puede estar vacío');
       return;
     }
     if (!this.nuevoComentarioTicketId || !this.usuarioActualId) {
-      this.snackBar.open('Selecciona un ticket y un usuario', 'Cerrar', { duration: 3000 });
+      this.avisos.error('Selecciona un ticket y un usuario');
       return;
     }
 
@@ -349,74 +348,54 @@ export class Comunicacion implements OnInit, OnDestroy {
       autorNombre: this.usuarioActual?.nombre,
       ticketTitulo: ticket?.titulo,
       texto: this.nuevoComentarioTexto.trim(),
-      destinatarioId: this.determinarDestinatario(ticket, this.usuarioActualId)
+      destinatarioId: destinatarioDe(ticket, this.usuarioActualId)
     };
 
     this.enviandoComentario = true;
     this.helpdeskService.crearComentario(nuevo).subscribe({
-      next: (creado) => {
-        const finalizar = (mensaje: string) => {
-          this.enviandoComentario = false;
-          this.nuevoComentarioTexto = '';
-          this.archivosSeleccionados = [];
-          this.snackBar.open(mensaje, 'OK', { duration: 3000 });
-          this.pagina = 0;
-          this.cargarComentarios();
-          this.cargarNotificaciones();
-          this.cargarContador();
-        };
-
-        if (creado.id && this.archivosSeleccionados.length > 0) {
-          this.helpdeskService.subirAdjuntos(creado.id, this.archivosSeleccionados).subscribe({
-            next: () => finalizar('Comentario y adjuntos registrados'),
-            error: () => finalizar('Comentario guardado, pero no se pudieron subir los adjuntos')
-          });
-        } else {
-          finalizar('Comentario registrado con exito');
-        }
+      next: () => {
+        this.enviandoComentario = false;
+        this.nuevoComentarioTexto = '';
+        this.seccion = ticket?.estado === 'RESUELTO' ? 'RESUELTOS' : 'EN_CURSO';
+        this.filtroTicketId = null;
+        this.pagina = 0;
+        this.avisos.exito('Comentario registrado con éxito');
+        this.cargarComentarios();
+        this.cargarNotificaciones();
+        this.cargarContador();
       },
       error: (err) => {
         this.enviandoComentario = false;
         const detalle = err?.error?.detail ?? 'Error al registrar comentario';
-        this.snackBar.open(detalle, 'Cerrar', { duration: 4000 });
+        this.avisos.error(detalle);
       }
     });
   }
 
-  seleccionarArchivos(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const archivos = Array.from(input.files ?? []);
-    if (archivos.length === 0) return;
-
-    const permitidos = ['image/png', 'image/jpeg', 'application/pdf'];
-    const maximo = 5 * 1024 * 1024;
-    if (archivos.length > 3) {
-      this.snackBar.open('Maximo 3 archivos por comentario', 'Cerrar', { duration: 3000 });
-      input.value = '';
-      return;
-    }
-    const invalido = archivos.find(a => !permitidos.includes(a.type) || a.size > maximo);
-    if (invalido) {
-      this.snackBar.open('Solo PNG/JPG/PDF de hasta 5 MB', 'Cerrar', { duration: 3000 });
-      input.value = '';
-      return;
-    }
-    this.archivosSeleccionados = archivos;
-    input.value = '';
-  }
-
-  quitarArchivo(indice: number): void {
-    this.archivosSeleccionados = this.archivosSeleccionados.filter((_, i) => i !== indice);
-  }
-
   eliminarComentario(id?: number): void {
     if (!id) return;
+    this.dialog.open(ConfirmarDialog, {
+      width: '420px',
+      data: { titulo: 'Eliminar comentario', mensaje: 'La nota se borra de la bitácora de forma permanente.' }
+    }).afterClosed().subscribe((confirmado: boolean) => {
+      if (confirmado) this.borrarComentario(id);
+    });
+  }
+
+  private borrarComentario(id: number): void {
+    this.borrando = id;
+    this.cdr.markForCheck();
     this.helpdeskService.eliminarComentario(id).subscribe({
       next: () => {
-        this.snackBar.open('Comentario eliminado', 'OK', { duration: 2500 });
+        this.borrando = undefined;
+        this.avisos.exito('Comentario eliminado');
         this.cargarComentarios();
       },
-      error: () => this.snackBar.open('Error al eliminar comentario', 'Cerrar', { duration: 3000 })
+      error: () => {
+        this.borrando = undefined;
+        this.cdr.markForCheck();
+        this.avisos.error('Error al eliminar comentario');
+      }
     });
   }
 
@@ -427,90 +406,65 @@ export class Comunicacion implements OnInit, OnDestroy {
         this.cargarNotificaciones();
         this.cargarContador();
       },
-      error: () => this.snackBar.open('Error al actualizar notificacion', 'Cerrar', { duration: 3000 })
+      error: () => this.avisos.error('Error al actualizar la notificación')
     });
   }
 
   marcarTodasLeidas(): void {
     if (!this.usuarioActualId) return;
+    this.marcando = true;
     this.helpdeskService.marcarTodasNotificacionesLeidas(this.usuarioActualId).subscribe({
       next: () => {
-        this.snackBar.open('Notificaciones marcadas como leidas', 'OK', { duration: 2500 });
+        this.marcando = false;
+        this.avisos.exito('Notificaciones marcadas como leídas');
         this.cargarNotificaciones();
         this.cargarContador();
       },
-      error: () => this.snackBar.open('Error al marcar notificaciones', 'Cerrar', { duration: 3000 })
+      error: () => {
+        this.marcando = false;
+        this.cdr.markForCheck();
+        this.avisos.error('Error al marcar notificaciones');
+      }
     });
   }
 
   abrirNotificacion(n: Notificacion): void {
     if (!n.leida && n.id) {
-      this.helpdeskService.marcarNotificacionLeida(n.id).subscribe({
-        next: () => {
-          this.cargarContador();
-          this.cargarNotificaciones();
-        }
-      });
+      this.marcarNotificacionLeida(n.id);
     }
-    if (n.ticketId) {
-      this.filtroTicketId = n.ticketId;
-      this.pagina = 0;
-      this.cargarComentarios();
-      this.cargarEncuesta(n.ticketId);
-      setTimeout(() => document.getElementById('bitacora')?.scrollIntoView({ behavior: 'smooth' }), 120);
-    }
-  }
+    if (!n.ticketId) return;
 
-  responderEncuesta(): void {
-    if (!this.encuestaSeleccionada || !this.filtroTicketId) return;
-    if (this.encuestaPuntuacion < 1 || this.encuestaPuntuacion > 5) {
-      this.snackBar.open('Selecciona una puntuacion de 1 a 5', 'Cerrar', { duration: 3000 });
+    const ticket = this.tickets.find(t => t.id === n.ticketId);
+    if (!ticket && this.tickets.length) {
+      this.avisos.info(`El ticket #${n.ticketId} ya no existe`);
       return;
     }
-    this.enviandoEncuesta = true;
-    this.helpdeskService.responderEncuesta(
-      this.filtroTicketId, this.encuestaPuntuacion, this.encuestaComentario
-    ).subscribe({
-      next: (res) => {
-        this.enviandoEncuesta = false;
-        this.encuestaSeleccionada = res;
-        this.encuestaPuntuacion = res.puntuacion ?? 0;
-        this.encuestaComentario = res.comentario ?? '';
-        this.snackBar.open('Gracias por calificar la atencion', 'OK', { duration: 3000 });
-        this.cargarResumenEncuestas();
-        this.cargarNotificaciones();
-        this.cargarContador();
-      },
-      error: (err) => {
-        this.enviandoEncuesta = false;
-        const detalle = err?.error?.detail ?? 'No se pudo guardar la encuesta';
-        this.snackBar.open(detalle, 'Cerrar', { duration: 4000 });
+    if (this.soloAvisos) {
+      if (ticket) this.abrirNotas(ticket);
+      return;
+    }
+    this.seccion = ticket?.estado === 'RESUELTO' ? 'RESUELTOS' : 'EN_CURSO';
+    this.filtroTicketId = n.ticketId;
+    this.pagina = 0;
+    this.consultar();
+    setTimeout(() => document.getElementById('bitacora')?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start'
+    }), 120);
+  }
+
+  private abrirNotas(ticket: Ticket): void {
+    this.dialog.open(DetalleDialog, {
+      width: '550px',
+      data: {
+        ticket,
+        nombreTecnico: ticket.tecnicoId ? this.getNombreUsuario(ticket.tecnicoId) : 'Sin asignar'
       }
     });
   }
 
-  abrirAdjunto(adjunto: Adjunto, descargar = false): void {
-    // Se pide con HttpClient (lleva el token) y se abre como blob: un enlace directo no enviaria el token.
-    const url = descargar ? adjunto.urlDescarga : adjunto.urlVista;
-    this.helpdeskService.getArchivo(url).subscribe({
-      next: (blob) => {
-        const temporal = URL.createObjectURL(blob);
-        if (descargar) {
-          const enlace = document.createElement('a');
-          enlace.href = temporal;
-          enlace.download = adjunto.nombreOriginal;
-          enlace.click();
-        } else {
-          window.open(temporal, '_blank');
-        }
-        setTimeout(() => URL.revokeObjectURL(temporal), 60000);
-      },
-      error: () => this.snackBar.open('No se pudo abrir el adjunto', 'Cerrar', { duration: 3000 })
-    });
-  }
-
-  adjuntosDe(comentarioId?: number): Adjunto[] {
-    return comentarioId ? (this.adjuntosPorComentario[comentarioId] ?? []) : [];
+  getEstadoTicket(comentario: Comentario): EstadoTicket | undefined {
+    return this.tickets.find(t => t.id === comentario.ticketId)?.estado;
   }
 
   getNombreAutor(comentario: Comentario): string {
@@ -519,10 +473,10 @@ export class Comunicacion implements OnInit, OnDestroy {
     return usuario?.nombre ?? `Usuario #${comentario.autorId}`;
   }
 
+  /** Manda el titulo actual del ticket; el guardado en la nota sirve si el ticket ya no existe. */
   getTituloTicket(comentario: Comentario): string {
-    if (comentario.ticketTitulo) return comentario.ticketTitulo;
     const ticket = this.tickets.find(t => t.id === comentario.ticketId);
-    return ticket?.titulo ?? `Ticket #${comentario.ticketId}`;
+    return ticket?.titulo ?? comentario.ticketTitulo ?? `Ticket #${comentario.ticketId}`;
   }
 
   getNombreUsuario(usuarioId?: number | null): string {
@@ -532,45 +486,22 @@ export class Comunicacion implements OnInit, OnDestroy {
 
   getTituloPorTicket(ticketId?: number | null): string {
     if (!ticketId) return 'Sin ticket';
-    return this.tickets.find(t => t.id === ticketId)?.titulo ?? `Ticket #${ticketId}`;
+    return this.tickets.find(t => t.id === ticketId)?.titulo ?? (this.tickets.length ? 'eliminado' : `Ticket #${ticketId}`);
   }
 
-  etiquetaTipo(tipo?: TipoNotificacion | null): string {
-    switch (tipo) {
-      case 'TICKET_ESTADO': return 'Estado';
-      case 'COMENTARIO_NUEVO': return 'Comentario';
-      case 'ENCUESTA_SATISFACCION': return 'Encuesta';
-      default: return 'Sistema';
-    }
+  /** Titulo del aviso segun lo que paso; los del sistema se distinguen por su mensaje. */
+  tituloAviso(n: Notificacion): string {
+    if (n.tipo === 'TICKET_ESTADO') return 'Cambio de estado';
+    if (n.tipo === 'COMENTARIO_NUEVO') return 'Nueva nota';
+    if (n.mensaje.includes('superó su plazo')) return 'Plazo vencido';
+    if (n.mensaje.includes('está por vencer')) return 'Plazo por vencer';
+    if (n.mensaje.startsWith('Te asignaron')) return 'Asignación';
+    if (n.mensaje.includes('fue registrado')) return 'Registro';
+    return 'Aviso del sistema';
   }
 
-  iconoTipo(tipo?: TipoNotificacion | null): string {
-    switch (tipo) {
-      case 'TICKET_ESTADO': return 'sync';
-      case 'COMENTARIO_NUEVO': return 'chat';
-      case 'ENCUESTA_SATISFACCION': return 'star';
-      default: return 'notifications';
-    }
-  }
-
-  claseTipo(tipo?: TipoNotificacion | null): string {
-    return `tipo-${(tipo ?? 'SISTEMA').toLowerCase()}`;
-  }
-
-  formatearTamano(bytes: number): string {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
-  }
-
-  esImagen(adjunto: Adjunto): boolean {
-    return adjunto.contentType.startsWith('image/');
-  }
-
-  porcentajeDistribucion(puntuacion: number): number {
-    const total = this.resumenEncuestas.respondidas;
-    if (!total) return 0;
-    return Math.round(((this.resumenEncuestas.distribucion[puntuacion] ?? 0) / total) * 100);
+  esUrgente(n: Notificacion): boolean {
+    return n.mensaje.includes('superó su plazo') || n.mensaje.includes('está por vencer');
   }
 
   trackByComentario(_: number, c: Comentario): number | undefined {

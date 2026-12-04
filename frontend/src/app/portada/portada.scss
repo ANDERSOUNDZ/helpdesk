@@ -1,0 +1,26 @@
+.portada { min-height: 100vh; background: #fff; }
+
+/* ---------- Barra flotante ---------- */
+header { position: sticky; top: 0; z-index: 10; padding: 12px 20px 0; }
+.barra-portada { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; max-width: 1176px; min-height: 66px; margin: 0 auto; padding: 0 14px 0 18px; border: 1px solid var(--linea); border-radius: 14px; background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(16px); }
+nav { display: flex; gap: 2px; }
+nav button { padding: 8px 14px; border: 0; border-radius: 10px; background: none; color: var(--tinta); font: inherit; font-size: 0.95rem; cursor: pointer; }
+nav button:hover { text-decoration: underline; text-underline-offset: 5px; }
+.acceso-barra { grid-column: 3; justify-self: end; }
+
+/* ---------- Pie ---------- */
+footer.contenedor { margin-top: 112px; padding-bottom: 32px; font-size: 0.875rem; }
+.pie { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; align-items: start; gap: 32px; padding: 48px 0; border-top: 1px solid var(--linea); }
+.pie > div { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.pie .rotulo { margin-bottom: 4px; }
+.pie button { padding: 0; border: 0; background: none; color: var(--tinta); font: inherit; cursor: pointer; }
+.pie button:hover { text-decoration: underline; }
+.derechos { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 24px; border-top: 1px solid var(--linea); color: var(--gris); font-size: 0.8125rem; }
+
+@media (max-width: 900px) {
+  header { padding: 8px 10px 0; }
+  .barra-portada { grid-template-columns: 1fr auto; padding-left: 14px; }
+  nav { display: none; }
+  .acceso-barra { grid-column: 2; }
+  .pie { grid-template-columns: 1fr 1fr; }
+}

@@ -1,34 +1,32 @@
-<div class="login-contenedor">
-  <mat-card class="login-tarjeta">
-    <mat-card-header>
-      <mat-card-title>HelpDesk TI</mat-card-title>
-      <mat-card-subtitle>Inicia sesion para continuar</mat-card-subtitle>
-    </mat-card-header>
+<form (ngSubmit)="ingresar()" novalidate>
+  @if (error()) {
+    <p class="caja-error" role="alert">{{ error() }}</p>
+  } @else if (auth.sesionVencida()) {
+    <p class="caja-aviso" role="status">Tu sesión venció. Vuelve a iniciar sesión.</p>
+  }
 
-    <mat-card-content>
-      @if (auth.sesionVencida()) {
-        <p class="aviso">Tu sesion vencio. Vuelve a iniciar sesion.</p>
-      }
+  <!-- La etiqueta va fuera del campo: se lee siempre, tambien con el campo vacio. -->
+  <label class="etiqueta" for="acceso-usuario">Usuario</label>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <input matInput id="acceso-usuario" name="usuario" [(ngModel)]="usuario" (ngModelChange)="alEscribir()"
+           placeholder="Tu usuario de acceso" autocomplete="username" autocapitalize="none" spellcheck="false"
+           maxlength="60" required pattern=".*\S.*" [errorStateMatcher]="alEnviar" autofocus>
+    <mat-error>Escribe tu usuario</mat-error>
+  </mat-form-field>
 
-      <form (ngSubmit)="ingresar()" class="login-formulario">
-        <mat-form-field appearance="outline">
-          <mat-label>Usuario</mat-label>
-          <input matInput name="usuario" [(ngModel)]="usuario" autocomplete="username" autofocus>
-        </mat-form-field>
+  <label class="etiqueta" for="acceso-clave">Clave</label>
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <input matInput id="acceso-clave" name="clave" [type]="verClave() ? 'text' : 'password'" [(ngModel)]="clave"
+           (ngModelChange)="alEscribir()" placeholder="Tu clave" autocomplete="current-password" spellcheck="false"
+           maxlength="72" required [errorStateMatcher]="alEnviar">
+    <button mat-flat-button matSuffix class="ver-clave btn-secundario" type="button" (click)="verClave.set(!verClave())"
+            [attr.aria-label]="verClave() ? 'Ocultar clave' : 'Mostrar clave'" [attr.aria-pressed]="verClave()">
+      {{ verClave() ? 'Ocultar' : 'Mostrar' }}
+    </button>
+    <mat-error>Escribe tu clave</mat-error>
+  </mat-form-field>
 
-        <mat-form-field appearance="outline">
-          <mat-label>Clave</mat-label>
-          <input matInput type="password" name="clave" [(ngModel)]="clave" autocomplete="current-password">
-        </mat-form-field>
-
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
-        }
-
-        <button mat-flat-button color="primary" type="submit" [disabled]="enviando()">
-          {{ enviando() ? 'Entrando...' : 'Entrar' }}
-        </button>
-      </form>
-    </mat-card-content>
-  </mat-card>
-</div>
+  <button mat-flat-button type="submit" class="entrar" [disabled]="enviando()">
+    @if (enviando()) { <mat-spinner class="giro" diameter="18" aria-hidden="true"></mat-spinner> Entrando... } @else { Entrar }
+  </button>
+</form>

@@ -34,7 +34,7 @@ public class HorasService {
     public ResumenHoras registrar(Long ticketId, SolicitudHoras solicitud) {
         Ticket ticket = obtenerTicket(ticketId);
         if (solicitud == null || solicitud.tecnicoId() == null || solicitud.tecnicoId() <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El tecnico es obligatorio");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El técnico es obligatorio");
         }
         acceso.exigirRegistrarHoras(ticket, solicitud.tecnicoId());
         if (solicitud.minutos() < 1 || solicitud.minutos() > 1440) {
@@ -44,7 +44,7 @@ public class HorasService {
         String descripcion = solicitud.descripcion() == null ? null : solicitud.descripcion().trim();
         if (descripcion != null && descripcion.length() > 500) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "La descripcion no puede superar los 500 caracteres");
+                    "La descripción no puede superar los 500 caracteres");
         }
 
         RegistroHoras registro = new RegistroHoras(ticketId, solicitud.tecnicoId(),

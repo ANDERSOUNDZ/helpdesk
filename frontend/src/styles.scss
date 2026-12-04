@@ -1,27 +1,210 @@
 @use '@angular/material' as mat;
-@import 'material-icons/iconfont/material-icons.css';
+@use './estilos/portada';
+@import '@fontsource/montserrat/latin-400.css';
+@import '@fontsource/montserrat/latin-500.css';
+@import '@fontsource/montserrat/latin-600.css';
 
 @include mat.core();
 
-$theme: mat.define-theme((
-  color: (
-    theme-type: light,
-    primary: mat.$azure-palette,
-    tertiary: mat.$blue-palette,
-  )
-));
+/* ---------- Tema corporativo: blanco, tinta casi negra y azul principal (sistema de diseno de Stitch). ---------- */
+html {
+  @include mat.theme((
+    color: (theme-type: light, primary: mat.$azure-palette),
+    typography: 'Montserrat',
+    density: -1,
+  ));
+  @include mat.theme-overrides((
+    primary: #0042e0,
+    on-primary: #ffffff,
+    secondary-container: #ececec,
+    on-secondary-container: #1a1a1a,
+    surface: #ffffff,
+    surface-container-lowest: #ffffff,
+    surface-container-low: #ffffff,
+    surface-container: #ffffff,
+    surface-container-high: #ffffff,
+    surface-container-highest: #ffffff,
+    on-surface: #111112,
+    on-surface-variant: #5f6368,
+    outline: #dadde1,
+    outline-variant: #e8eaed,
+    error: #b91c1c,
+  ));
+  // Bordes con contraste suficiente: el campo se tiene que ver sobre blanco.
+  @include mat.form-field-overrides((
+    outlined-container-shape: 10px,
+    outlined-outline-color: #c6cacf,
+    outlined-hover-outline-color: #8a8a8a,
+    outlined-label-text-color: #5c5c5c,
+    outlined-hover-label-text-color: #1a1a1a,
+    outlined-input-text-placeholder-color: #8f8f8f,
+  ));
+  @include mat.button-overrides((
+    filled-container-shape: 999px,
+    outlined-container-shape: 999px,
+    text-container-shape: 999px,
+    // Un boton deshabilitado sigue siendo solido, no transparente.
+    filled-disabled-container-color: #e1e4e9,
+    filled-disabled-label-text-color: #6d7580,
+  ));
+  @include mat.snack-bar-overrides((container-color: #111112, supporting-text-color: #ffffff, container-shape: 12px));
+  @include mat.dialog-overrides((container-shape: 16px));
+  @include mat.table-overrides((background-color: transparent));
+  @include mat.paginator-overrides((container-background-color: transparent));
+  @include mat.button-toggle-overrides((shape: 999px, selected-state-background-color: #0042e0, selected-state-text-color: #ffffff, height: 34px));
 
-:root {
-  @include mat.all-component-themes($theme);
+  --primario: #0042e0;
+  --tinta: #111112;
+  --gris: #5f6368;
+  --linea: #e8eaed;
+  --borde: #dadde1;
+  --rojo: #b91c1c;
+  --ambar: #92400e;
+  --verde: #166534;
 }
 
 html, body {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
-  font-family: Roboto, "Helvetica Neue", sans-serif;
-  background-color: #f8f9fa;
+  font-family: 'Montserrat', "Helvetica Neue", Arial, sans-serif;
+  color: var(--tinta);
+  -webkit-font-smoothing: antialiased;
+}
+html { background: #fff; }
+
+* { box-sizing: border-box; }
+
+/* ---------- Pagina interna ---------- */
+.vista { max-width: 1240px; margin: 0 auto; padding: 0 32px 72px; }
+
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.bloque { padding-top: 48px; }
+
+.titulo-bloque {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 4px;
+
+  h2 { margin: 0; font-size: 1.75rem; font-weight: 400; letter-spacing: -0.01em; line-height: 1.2; }
 }
 
-* {
-  box-sizing: border-box;
+.tarjeta { border: 1px solid var(--borde); border-radius: 14px; padding: 24px; background: #fff; }
+
+/* Rotulo que encabeza un bloque. */
+.rotulo { display: inline-block; color: var(--gris); font-size: 0.75rem; font-weight: 600; letter-spacing: 0.1em; line-height: 1.2; text-transform: uppercase; }
+
+.tenue { color: var(--gris); font-size: 0.8125rem; }
+
+/* ---------- Filtros ---------- */
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+
+  .filtro-texto { flex: 1 1 260px; }
+  .filtro-select { flex: 0 1 180px; }
+}
+
+/* ---------- Tablas ---------- */
+.tabla-scroll { overflow-x: auto; }
+
+table.tabla {
+  width: 100%;
+
+  th.mat-mdc-header-cell { color: var(--gris); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; border-bottom: 1px solid var(--borde); }
+  td.mat-mdc-cell { padding-top: 14px; padding-bottom: 14px; font-size: 0.8125rem; border-bottom-color: var(--linea); }
+  th.mat-mdc-header-cell, td.mat-mdc-cell { padding-left: 12px; padding-right: 12px; }
+  .col-id { width: 64px; color: var(--gris); }
+  .sin-datos { padding: 32px 8px; text-align: center; color: var(--gris); }
+}
+
+.asunto { font-weight: 500; font-size: 0.9rem; }
+.sub { display: block; margin-top: 3px; color: var(--gris); font-size: 0.75rem; line-height: 1.45; }
+.sub-recortado { max-width: 420px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ---------- Pildoras de estado ---------- */
+.pill {
+  display: inline-block;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--borde);
+  font-size: 0.72rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.pill-alta, .pill-vencido { border-color: #fee2e2; background: #fee2e2; color: var(--rojo); }
+.pill-en_progreso { border-color: #fef3c7; background: #fef3c7; color: var(--ambar); }
+.pill-resuelto, .pill-plazo { border-color: #dcfce7; background: #dcfce7; color: var(--verde); }
+
+/* ---------- Botones: todos con relleno; el color dice que hace cada uno ---------- */
+.boton-chico { @include mat.button-overrides((filled-container-height: 32px)); }
+.btn-secundario { @include mat.button-overrides((filled-container-color: #55606e, filled-label-text-color: #ffffff)); }
+.btn-exito { @include mat.button-overrides((filled-container-color: #166534, filled-label-text-color: #ffffff)); }
+.btn-aviso { @include mat.button-overrides((filled-container-color: #f2b53a, filled-label-text-color: #1f1600)); }
+.btn-peligro { @include mat.button-overrides((filled-container-color: #b91c1c, filled-label-text-color: #ffffff)); }
+.icono-peligro { color: var(--rojo); }
+.ver-clave { margin-right: 6px; --mat-button-filled-container-height: 30px; }
+
+.mat-mdc-progress-spinner.giro {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 8px;
+  --mat-progress-spinner-active-indicator-color: currentColor;
+}
+
+/* ---------- Ventanas emergentes ---------- */
+.modal-cabecera { padding: 24px 24px 0; }
+.modal-cabecera .sobre { display: block; color: var(--gris); font-size: 0.75rem; }
+.modal-cabecera h2 { margin: 6px 0 0; font-size: 1.5rem; font-weight: 400; letter-spacing: -0.01em; }
+.mat-mdc-dialog-actions { padding: 12px 24px 20px !important; gap: 8px; }
+
+.caja-aviso, .caja-error { margin: 0 0 14px; padding: 12px 14px; border: 1px solid; border-radius: 10px; background: #fff; font-size: 0.8125rem; line-height: 20px; }
+.caja-aviso { border-color: var(--borde); color: var(--tinta); }
+.caja-error { border-color: #fee2e2; background: #fee2e2; color: var(--rojo); }
+.caja-dato { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--borde); border-radius: 12px; }
+
+/* ---------- Campos ---------- */
+.mat-mdc-form-field .mat-mdc-text-field-wrapper.mdc-text-field--outlined { background: #fff; }
+.mat-mdc-form-field .mat-mdc-text-field-wrapper.mdc-text-field--disabled { background: #fff; }
+/* Aire bajo la ayuda o el error, para que no choquen con la etiqueta del campo siguiente. */
+mat-form-field:not([subscriptsizing='dynamic']) .mat-mdc-form-field-subscript-wrapper { margin-bottom: 10px; }
+/* El autocompletado del navegador pintaba un recuadro de otro color dentro del campo. */
+input.mat-mdc-input-element:-webkit-autofill,
+input.mat-mdc-input-element:-webkit-autofill:hover,
+input.mat-mdc-input-element:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #fff inset;
+  -webkit-text-fill-color: var(--tinta);
+  caret-color: var(--tinta);
+  transition: background-color 9999s ease-out;
+}
+
+/* ---------- Notificaciones flotantes ---------- */
+.aviso-flotante .mat-mdc-snackbar-surface { min-width: min(380px, calc(100vw - 32px)); max-width: 480px; padding: 0; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22); }
+.aviso-flotante .mat-mdc-snack-bar-label { padding: 0; }
+.aviso-error .mat-mdc-snackbar-surface { background: #991b1b; }
+
+@media (max-width: 700px) {
+  .vista { padding: 0 16px 40px; }
+  .filtros .filtro-select { flex: 1 1 140px; }
+}
+
+/* En celular cada fila es una tarjeta: se ve todo sin deslizar hacia los lados. */
+@media (max-width: 700px) {
+  table.tabla.tabla-tarjetas { display: block; width: 100%; min-width: 0; background: transparent; }
+  .tabla-tarjetas thead { display: none; }
+  .tabla-tarjetas tbody { display: block; }
+  .tabla-tarjetas tbody tr.mat-mdc-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 16px; height: auto; margin-bottom: 12px; padding: 14px; border: 1px solid var(--borde); border-radius: 14px; background: #fff; }
+  .tabla-tarjetas tbody tr.mat-mdc-row > td.mat-mdc-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: auto; min-width: 0; padding: 0; border: 0; }
+  .tabla-tarjetas tbody tr.mat-mdc-row > td[data-etiqueta]::before { content: attr(data-etiqueta); color: var(--gris); font-size: 0.68rem; font-weight: 500; }
+  .tabla-tarjetas tbody tr.mat-mdc-row > td.mat-column-titulo, .tabla-tarjetas tbody tr.mat-mdc-row > td.mat-column-nombre { flex: 1 1 calc(100% - 64px); }
+  .tabla-tarjetas tbody tr.mat-mdc-row > td.mat-column-acciones { flex: 1 1 100%; align-items: flex-end; }
+  .tabla-tarjetas .grupo-acciones, .tabla-tarjetas .grupo { flex-wrap: wrap; }
+  .tabla-tarjetas .sub-recortado { white-space: normal; }
+  .tabla-tarjetas tbody tr.mat-row:not(.mat-mdc-row), .tabla-tarjetas td.sin-datos { display: block; width: 100%; }
 }

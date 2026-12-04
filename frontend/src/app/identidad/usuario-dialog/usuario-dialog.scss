@@ -1,33 +1,8 @@
-.contenido-modal {
-  min-width: 380px;
-  max-width: 480px;
-  padding-top: 8px;
-}
-
-.formulario-modal {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-
-  .campo-full {
-    width: 100%;
-  }
-
-  .seccion-acceso {
-    margin: 4px 0 0;
-    font-weight: 500;
-    color: #1a237e;
-
-    span {
-      font-weight: 400;
-      color: #666;
-      font-size: 0.85rem;
-    }
-  }
-
-  .error-formulario {
-    margin: 0;
-    color: #b00020;
-    font-size: 0.85rem;
-  }
-}
+.titulo { padding: 0; margin: 4px 0 0; }
+.titulo::before { display: none; }
+mat-dialog-content { max-height: 72vh; }
+.formulario { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 2px 12px; padding-top: 6px; }
+.completo, .acceso, .caja-error { grid-column: 1 / -1; }
+.usuario-acceso { margin-bottom: 14px; }
+@media (max-width: 600px) { .formulario { grid-template-columns: minmax(0, 1fr); } }
+.acceso { margin: 4px 0 8px; padding-top: 14px; border-top: 1px solid var(--linea); font-size: 0.875rem; font-weight: 500; }

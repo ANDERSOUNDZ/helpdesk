@@ -1,32 +1,21 @@
 package com.helpdesk.comunicacion.controller;
 
-import com.helpdesk.comunicacion.dto.AdjuntoResponse;
+import com.helpdesk.comunicacion.config.AccesoComunicacion;
 import com.helpdesk.comunicacion.dto.ContadorNotificacionesResponse;
 import com.helpdesk.comunicacion.dto.CrearComentarioRequest;
 import com.helpdesk.comunicacion.dto.PaginaComentariosResponse;
-import com.helpdesk.comunicacion.dto.ResumenEncuestasResponse;
-import com.helpdesk.comunicacion.dto.RespuestaEncuestaRequest;
 import com.helpdesk.comunicacion.model.Comentario;
-import com.helpdesk.comunicacion.model.EncuestaSatisfaccion;
 import com.helpdesk.comunicacion.model.Notificacion;
 import com.helpdesk.comunicacion.model.TicketEstadoCambiado;
 import com.helpdesk.comunicacion.model.TipoNotificacion;
-import com.helpdesk.comunicacion.service.AdjuntoService;
 import com.helpdesk.comunicacion.service.ComunicacionService;
-import com.helpdesk.comunicacion.service.EncuestaService;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -36,45 +25,44 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class ComunicacionController {
 
     private final ComunicacionService comunicacionService;
-    private final EncuestaService encuestaService;
-    private final AdjuntoService adjuntoService;
 
-    public ComunicacionController(ComunicacionService comunicacionService,
-                                  EncuestaService encuestaService,
-                                  AdjuntoService adjuntoService) {
+    private final AccesoComunicacion acceso;
+
+    public ComunicacionController(ComunicacionService comunicacionService, AccesoComunicacion acceso) {
         this.comunicacionService = comunicacionService;
-        this.encuestaService = encuestaService;
-        this.adjuntoService = adjuntoService;
+        this.acceso = acceso;
     }
 
     @GetMapping("/comentarios")
     public List<Comentario> obtenerComentarios(@RequestParam(required = false) Long ticketId) {
+        acceso.exigirLeerBitacora(ticketId);
         return comunicacionService.obtenerComentarios(ticketId);
     }
 
     @GetMapping("/comentarios/paginados")
     public PaginaComentariosResponse<Comentario> obtenerComentariosPaginados(
             @RequestParam(required = false) Long ticketId,
+            @RequestParam(required = false) List<Long> ticketIds,
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestParam(defaultValue = "creadoEn,desc") String sort) {
+        acceso.exigirLeerBitacora(ticketId);
         return PaginaComentariosResponse.desde(
                 comunicacionService.obtenerComentariosPaginados(
-                        ticketId, q, construirPageable(page, size, sort)));
+                        ticketId, ticketIds, q, construirPageable(page, size, sort)));
     }
 
     @PostMapping("/comentarios")
     public ResponseEntity<Comentario> crearComentario(@RequestBody CrearComentarioRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(comunicacionService.crearComentario(request));
+                .body(comunicacionService.crearComentario(acceso.firmar(request)));
     }
 
     @DeleteMapping("/comentarios/{id}")
@@ -89,23 +77,25 @@ public class ComunicacionController {
             @RequestParam(required = false) Boolean leida,
             @RequestParam(required = false) TipoNotificacion tipo,
             @RequestParam(required = false) Long ticketId) {
-        return comunicacionService.obtenerNotificaciones(usuarioId, leida, tipo, ticketId);
+        return comunicacionService.obtenerNotificaciones(acceso.usuarioDeAvisos(usuarioId), leida, tipo, ticketId);
     }
 
     @GetMapping("/notificaciones/contador")
     public ContadorNotificacionesResponse contadorNotificaciones(
             @RequestParam Long usuarioId) {
-        return comunicacionService.contadorNotificaciones(usuarioId);
+        return comunicacionService.contadorNotificaciones(acceso.usuarioDeAvisos(usuarioId));
     }
 
     @PutMapping("/notificaciones/leidas")
     public ResponseEntity<Void> marcarTodasLeidas(@RequestParam Long usuarioId) {
-        comunicacionService.marcarTodasLeidas(usuarioId);
+        comunicacionService.marcarTodasLeidas(acceso.usuarioDeAvisos(usuarioId));
         return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/notificaciones/{id}/leida")
     public Notificacion marcarNotificacionLeida(@PathVariable Long id) {
+        // Antes de tocar el aviso se comprueba que sea de quien lo pide.
+        acceso.usuarioDeAvisos(comunicacionService.obtenerNotificacion(id).getUsuarioId());
         return comunicacionService.marcarLeida(id);
     }
 
@@ -114,70 +104,6 @@ public class ComunicacionController {
             @RequestBody TicketEstadoCambiado evento) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(comunicacionService.alCambiarEstado(evento));
-    }
-
-    @GetMapping("/encuestas/{ticketId}")
-    public EncuestaSatisfaccion obtenerEncuesta(@PathVariable Long ticketId) {
-        return encuestaService.obtenerPorTicket(ticketId);
-    }
-
-    @PostMapping("/encuestas/{ticketId}/respuesta")
-    public EncuestaSatisfaccion responderEncuesta(
-            @PathVariable Long ticketId,
-            @RequestBody RespuestaEncuestaRequest respuesta) {
-        return encuestaService.responder(ticketId, respuesta);
-    }
-
-    @GetMapping("/encuestas/resumen")
-    public ResumenEncuestasResponse resumenEncuestas() {
-        return encuestaService.resumen();
-    }
-
-    @PostMapping(value = "/comentarios/{id}/adjuntos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<List<AdjuntoResponse>> subirAdjuntos(
-            @PathVariable Long id,
-            @RequestParam("archivos") List<MultipartFile> archivos) {
-        List<AdjuntoResponse> respuesta = adjuntoService.guardar(id, archivos).stream()
-                .map(AdjuntoResponse::desde)
-                .toList();
-        return ResponseEntity.status(HttpStatus.CREATED).body(respuesta);
-    }
-
-    @GetMapping("/comentarios/{id}/adjuntos")
-    public List<AdjuntoResponse> listarAdjuntos(@PathVariable Long id) {
-        return adjuntoService.listarPorComentario(id).stream()
-                .map(AdjuntoResponse::desde)
-                .toList();
-    }
-
-    @GetMapping("/adjuntos/{id}")
-    public ResponseEntity<Resource> verAdjunto(@PathVariable Long id) {
-        return respuestaArchivo(adjuntoService.obtener(id), true);
-    }
-
-    @GetMapping("/adjuntos/{id}/descargar")
-    public ResponseEntity<Resource> descargarAdjunto(@PathVariable Long id) {
-        return respuestaArchivo(adjuntoService.obtener(id), false);
-    }
-
-    @DeleteMapping("/adjuntos/{id}")
-    public ResponseEntity<Void> eliminarAdjunto(@PathVariable Long id) {
-        adjuntoService.eliminar(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    private ResponseEntity<Resource> respuestaArchivo(AdjuntoService.ArchivoAdjunto archivo,
-                                                      boolean inline) {
-        ContentDisposition disposicion = (inline
-                ? ContentDisposition.inline()
-                : ContentDisposition.attachment())
-                .filename(archivo.adjunto().getNombreOriginal(), StandardCharsets.UTF_8)
-                .build();
-
-        return ResponseEntity.ok()
-                .contentType(MediaType.parseMediaType(archivo.adjunto().getContentType()))
-                .header(HttpHeaders.CONTENT_DISPOSITION, disposicion.toString())
-                .body(new FileSystemResource(archivo.ruta()));
     }
 
     private Pageable construirPageable(int page, int size, String sort) {

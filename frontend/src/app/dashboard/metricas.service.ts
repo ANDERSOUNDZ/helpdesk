@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, catchError, map, of } from 'rxjs';
-import { ResumenEncuestas, Ticket } from '../models/helpdesk.model';
+import { Ticket } from '../models/helpdesk.model';
 
 /** Ticket con los campos de fechas y SLA que expone servicio-tickets (los viejos pueden traerlos en null). */
 export interface TicketMetrica extends Ticket {
@@ -38,14 +38,6 @@ export class MetricasService {
     return this.http.get<CategoriaMetrica[]>('/categorias').pipe(
       map(lista => (Array.isArray(lista) ? lista : [])),
       catchError(() => of([]))
-    );
-  }
-
-  /** null = el servicio de comunicacion no respondio (el panel muestra "sin datos"). */
-  encuestas(): Observable<ResumenEncuestas | null> {
-    return this.http.get<ResumenEncuestas>('/encuestas/resumen').pipe(
-      map(r => (r && typeof r.promedio === 'number' ? r : null)),
-      catchError(() => of(null))
     );
   }
 
