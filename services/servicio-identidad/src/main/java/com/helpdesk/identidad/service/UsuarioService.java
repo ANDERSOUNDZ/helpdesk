@@ -20,6 +20,7 @@ public class UsuarioService {
 
     private static final Pattern FORMATO_USUARIO = Pattern.compile("^[a-z0-9._-]{3,60}$");
     private static final int LARGO_MINIMO_CLAVE = 8;
+    private static final int LARGO_MAXIMO_NOMBRE = 150;
 
     private final UsuarioRepository usuarios;
     private final PasswordEncoder codificador;
@@ -45,6 +46,7 @@ public class UsuarioService {
         if (nuevo.getRol() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El rol es obligatorio");
         }
+        nuevo.setNombre(validarNombre(nuevo.getNombre()));
         nuevo.setId(null);
         nuevo.setPasswordHash(null);
         nuevo.setActivo(true);
@@ -56,11 +58,11 @@ public class UsuarioService {
     public Usuario actualizar(Long id, Usuario datos) {
         Usuario usuario = obtenerPorId(id);
         if (datos.getNombre() != null && !datos.getNombre().isBlank()) {
-            usuario.setNombre(datos.getNombre());
+            usuario.setNombre(validarNombre(datos.getNombre()));
         }
         if (datos.getRol() != null) {
             if (usuario.getRol() == Rol.ADMINISTRADOR && datos.getRol() != Rol.ADMINISTRADOR) {
-                exigirOtroAdministrador("No se puede quitar el rol de administrador al unico administrador");
+                exigirOtroAdministrador("No se puede quitar el rol de administrador al único administrador");
             }
             usuario.setRol(datos.getRol());
         }
@@ -78,9 +80,18 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "No puedes eliminar tu propio usuario");
         }
         if (usuario.getRol() == Rol.ADMINISTRADOR) {
-            exigirOtroAdministrador("No se puede eliminar al unico administrador");
+            exigirOtroAdministrador("No se puede eliminar al único administrador");
         }
         usuarios.delete(usuario);
+    }
+
+    private String validarNombre(String nombre) {
+        String limpio = nombre.trim();
+        if (limpio.length() > LARGO_MAXIMO_NOMBRE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El nombre no puede superar los " + LARGO_MAXIMO_NOMBRE + " caracteres");
+        }
+        return limpio;
     }
 
     private void exigirOtroAdministrador(String mensaje) {

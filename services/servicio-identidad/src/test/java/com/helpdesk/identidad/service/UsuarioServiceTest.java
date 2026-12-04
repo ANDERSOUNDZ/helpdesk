@@ -232,4 +232,15 @@ class UsuarioServiceTest {
 
         assertFalse(baseDeDatos.containsKey(otro.getId()));
     }
+
+    @Test
+    void unNombreDemasiadoLargoSeRechazaConUn400() {
+        Usuario nuevo = new Usuario();
+        nuevo.setNombre("a".repeat(151));
+        nuevo.setRol(Rol.TECNICO);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.crear(nuevo));
+
+        assertEquals(HttpStatus.BAD_REQUEST.value(), error.getStatusCode().value());
+    }
 }

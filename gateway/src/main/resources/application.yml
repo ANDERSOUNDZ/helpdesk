@@ -55,3 +55,8 @@ management:
     web:
       exposure:
         include: health
+
+# Para cortar las sesiones de usuarios dados de baja. Vacio = no se comprueba.
+app:
+  identidad:
+    url: ${IDENTIDAD_URL:}
